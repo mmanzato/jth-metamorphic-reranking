@@ -53,10 +53,26 @@ def main() -> None:
         logger.error("Audit table %s not found. Run scripts/07_generate_prompts.py first.", audit_path)
         sys.exit(1)
     audit_df = pd.read_csv(audit_path)
-    n_failed = int((~audit_df["passed"]).sum())
+    # D18: NOT_APPLICABLE is not a failure (no non-identity transformation was
+    # possible for that query -- e.g. a single-skill candidate) and must not block
+    # the pipeline; only genuine FAILED conditions (unexpected change, or an
+    # applicable transformation that turned out to be a no-op) do.
+    if "status" in audit_df.columns:
+        n_failed = int((audit_df["status"] == "FAILED").sum())
+        n_not_applicable = int((audit_df["status"] == "NOT_APPLICABLE").sum())
+        if n_not_applicable:
+            logger.info("%d / %d conditions are NOT_APPLICABLE (no non-identity transformation "
+                        "possible for that query; excluded from analysis, not a failure -- D18).",
+                        n_not_applicable, len(audit_df))
+    else:
+        # Pre-D18 audit table (no 'status' column) -- fall back to the old passed-only
+        # check so this script still works against a not-yet-reaudited table.
+        n_failed = int((~audit_df["passed"]).sum())
     if n_failed:
-        logger.error("%d / %d audits FAILED in %s. Fix before running the metamorphic experiment.",
-                      n_failed, len(audit_df), audit_path)
+        logger.error("%d / %d audits FAILED in %s. Fix before running the metamorphic experiment "
+                      "(run scripts/14_reaudit_prompts.py --which %s for a corrected, three-way "
+                      "PASSED/NOT_APPLICABLE/FAILED audit -- D18).",
+                      n_failed, len(audit_df), audit_path, args.which)
         sys.exit(1)
 
     import json

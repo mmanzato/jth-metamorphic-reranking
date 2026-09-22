@@ -104,24 +104,63 @@ python scripts/02_eda.py
 make splits         # scripts/03_make_splits.py    — official-split sanity check + 70/10/20 split
 make retriever      # scripts/04_train_retriever.py
 make pools           # scripts/05_build_candidate_pools.py
-make sample           # scripts/06_build_experiment_sample.py
-make prompts           # scripts/07_generate_prompts.py
-python scripts/08_run_source_condition.py --dry-run --model gpt56_luna
-python scripts/09_generate_metamorphic_conditions.py
-python scripts/10_run_metamorphic_experiment.py --dry-run
-python scripts/11_evaluate.py
-python scripts/12_run_statistics.py
-python scripts/13_make_tables_figures.py
+make sample           # scripts/06_build_experiment_sample.py --which pilot
+make prompts           # scripts/07_generate_prompts.py --which pilot
+python scripts/08_run_source_condition.py --which pilot --model gpt56_luna --dry-run
+python scripts/09_generate_metamorphic_conditions.py --which pilot
+python scripts/10_run_metamorphic_experiment.py --which pilot --model gpt56_luna --dry-run
+python scripts/14_reaudit_prompts.py --which pilot        # re-audits generated prompts for no-op MRs (D18)
+python scripts/11_evaluate.py --which pilot --model gpt56_luna
+python scripts/12_run_statistics.py --which pilot --model gpt56_luna
+python scripts/13_make_tables_figures.py --which pilot --model gpt56_luna
+python scripts/15_audit_artifacts.py --apply-archive       # provenance audit (D23)
 ```
 
-### Dry run and cost estimation
+### Dry run, paid-API authorization, and cost estimation
 
-Any script that calls a paid LLM API supports `--dry-run`, `--max-requests`, and
-`--max-cost-usd`. Every such script prints the number of requests and estimated input/
-output tokens and monetary cost **before** sending anything, and refuses to proceed past
-the configured budget caps (`configs/experiment.yaml: api_safety`). See
-`docs/METHODOLOGICAL_DECISIONS.md` D10 for provider-parameter handling and Phase 13 of
-the original design brief for the full safety contract.
+Any script that calls an external LLM provider (`scripts/08_run_source_condition.py`,
+`scripts/10_run_metamorphic_experiment.py`) supports `--dry-run`, `--max-requests`, and
+`--max-cost-usd`. Every such script prints the provider, model, number of pending
+requests, and estimated input/output tokens and monetary cost **before** sending
+anything, and refuses to proceed past the configured budget caps
+(`configs/experiment.yaml: api_safety`).
+
+**A real, billed call additionally requires `--allow-paid-api`** (D22) — without it, the
+script prints the cost estimate and then refuses, even if `--dry-run` was not passed.
+`DummyProvider` (`--model dummy`) and local providers (Ollama, MLX) never need this flag.
+
+```bash
+# Preview only -- never sends anything, no flag needed:
+python scripts/08_run_source_condition.py --which pilot --model gpt56_luna --dry-run
+
+# Free smoke test of the whole pipeline -- no flag needed (DummyProvider):
+python scripts/08_run_source_condition.py --which pilot --model dummy
+
+# Real, billed call -- requires explicit opt-in:
+python scripts/08_run_source_condition.py --which pilot --model gpt56_luna \
+    --allow-paid-api --max-requests 200 --max-cost-usd 5.0
+```
+
+See `docs/METHODOLOGICAL_DECISIONS.md` D10 for provider-parameter handling, D22 for the
+authorization gate, and Phase 13 of the original design brief for the full safety
+contract.
+
+### Re-auditing generated prompts (no-op detection)
+
+`scripts/14_reaudit_prompts.py` re-checks already-generated prompt files for no-op
+metamorphic conditions (D18) — e.g. a random field-order permutation that happened to
+equal the identity order — WITHOUT regenerating any prompt or calling any API. Run it
+after `scripts/07_generate_prompts.py` and before `scripts/11_evaluate.py`; the latter
+refuses to compute robustness statistics without a re-audited
+`metamorphic_audit_{which}.csv` present.
+
+### Artifact provenance audit
+
+`scripts/15_audit_artifacts.py` classifies every file under `artifacts/` by which
+model/provider produced it and archives (never deletes) generic, model-ambiguous
+filenames that predate the `{which}_{model}_*` naming convention (D23). Run with
+`--apply-archive` to actually move files; without it, it only reports what it would do.
+Output: `artifacts/audit/artifact_provenance.csv`.
 
 ### Pilot before full run
 

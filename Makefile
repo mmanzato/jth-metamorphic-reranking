@@ -1,5 +1,5 @@
 .PHONY: check install download validate eda splits retriever pools sample prompts \
-        smoke-test pilot test clean
+        smoke-test pilot-dry-run pilot test clean
 
 PYTHON := python3
 RUN := $(if $(shell command -v uv 2>/dev/null),uv run,$(PYTHON))
@@ -38,16 +38,26 @@ pools:
 	$(RUN) python scripts/05_build_candidate_pools.py
 
 sample:
-	$(RUN) python scripts/06_build_experiment_sample.py
+	$(RUN) python scripts/06_build_experiment_sample.py --which pilot
 
 prompts:
-	$(RUN) python scripts/07_generate_prompts.py
+	$(RUN) python scripts/07_generate_prompts.py --which pilot
 
+# Free (DummyProvider, no --allow-paid-api needed): validates the whole pipeline
+# end-to-end (prompt loading, request construction, checkpointing) with zero cost.
 smoke-test:
-	$(RUN) python scripts/08_run_source_condition.py --model dummy --max-requests 5 --dry-run
+	$(RUN) python scripts/08_run_source_condition.py --which pilot --model dummy --dry-run
+
+# Real, billed run against gpt56_luna. Deliberately requires --allow-paid-api (D22) --
+# this target will refuse to send anything without it. Always run
+# `make pilot-dry-run` first to see the cost estimate.
+pilot-dry-run:
+	$(RUN) python scripts/08_run_source_condition.py --which pilot --model gpt56_luna --dry-run
+	$(RUN) python scripts/10_run_metamorphic_experiment.py --which pilot --model gpt56_luna --dry-run
 
 pilot:
-	$(RUN) python scripts/08_run_source_condition.py --model gpt56_luna --n-queries 30
+	$(RUN) python scripts/08_run_source_condition.py --which pilot --model gpt56_luna --allow-paid-api
+	$(RUN) python scripts/10_run_metamorphic_experiment.py --which pilot --model gpt56_luna --allow-paid-api
 
 test:
 	$(RUN) pytest -q

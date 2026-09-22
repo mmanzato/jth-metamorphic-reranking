@@ -35,25 +35,76 @@ PRIMARY_RELATIONS = [
 SECONDARY_RELATIONS = [MR_MISSING_REPRESENTATION]
 
 
+MAX_NON_IDENTITY_RETRIES = 50
+
+
 def _permute(items: tuple, seed: int) -> tuple:
+    """Legacy single-shuffle permutation (kept only as the seed-0 building block for
+    `permute_non_identity`; do not call directly for a metamorphic transformation --
+    it can land on the identity permutation by chance and silently produce a no-op
+    test case. See D18 in docs/METHODOLOGICAL_DECISIONS.md, the correction found on
+    2026-09-23.
+    """
     rng = random.Random(seed)
     items_list = list(items)
     rng.shuffle(items_list)
     return tuple(items_list)
 
 
+def permute_non_identity(items: tuple, seed: int) -> tuple | None:
+    """Deterministically produce a permutation of `items` that is GUARANTEED to differ
+    from `items` itself (D18), or return `None` if no such permutation exists (i.e.
+    `len(items) <= 1`, or -- pathologically -- all elements are equal).
+
+    Algorithm: shuffle with `seed`; if the result equals the input, deterministically
+    derive a new seed (`derive_seed(seed, "retry", attempt)`) and reshuffle, up to
+    `MAX_NON_IDENTITY_RETRIES` times; if still stuck (astronomically unlikely for
+    n >= 3, possible for n == 2 only if repeatedly unlucky), fall back to a forced
+    swap of the first two elements that differ, which is guaranteed non-identity
+    whenever at least two elements are distinct.
+    """
+    from jth_mr.utils.seeds import derive_seed
+
+    n = len(items)
+    if n <= 1:
+        return None
+
+    candidate = _permute(items, seed)
+    attempt = 0
+    while candidate == items and attempt < MAX_NON_IDENTITY_RETRIES:
+        attempt += 1
+        candidate = _permute(items, derive_seed(seed, "retry", attempt))
+
+    if candidate != items:
+        return candidate
+
+    # Forced fallback: swap the first pair of positions holding different values.
+    items_list = list(items)
+    for i in range(n):
+        for j in range(i + 1, n):
+            if items_list[i] != items_list[j]:
+                items_list[i], items_list[j] = items_list[j], items_list[i]
+                return tuple(items_list)
+    return None  # all elements are equal -- no non-identity permutation is possible
+
+
 def apply_mr_job_order(request: CanonicalRequest, base: PresentationSpec, seed: int, variant: str) -> PresentationSpec:
     """Randomly permute the display order of the same 20 jobs. Job identifiers and
-    contents are untouched -- only `job_order` changes.
+    contents are untouched -- only `job_order` changes. Guaranteed non-identity (D18)
+    unless the pool has <= 1 job, in which case `applicable=False` is recorded.
     """
-    new_order = _permute(base.job_order, seed)
+    new_order = permute_non_identity(base.job_order, seed)
+    applicable = len(base.job_order) > 1
+    transformed = new_order is not None and new_order != base.job_order
+    final_order = new_order if new_order is not None else base.job_order
     return replace(
         base,
         condition=MR_JOB_ORDER,
         variant=variant,
-        job_order=new_order,
+        job_order=final_order,
         seed=seed,
-        metadata={"base_job_order": base.job_order, "new_job_order": new_order},
+        metadata={"base_job_order": base.job_order, "new_job_order": final_order,
+                  "applicable": applicable, "transformation_applied": transformed},
     )
 
 
@@ -62,16 +113,22 @@ def apply_mr_candidate_skill_order(
 ) -> PresentationSpec:
     """Permute the order of the candidate's skills. The skill SET is identical
     (guaranteed: we permute the same tuple of tokens, never add/remove any).
+    `applicable=False` when the candidate has <= 1 skill token (D18) -- no non-identity
+    ordering exists in that case.
     """
     base_skills = base.candidate_skill_order or request.candidate_fields.get("skills", ())
-    new_skills = _permute(base_skills, seed)
+    new_skills = permute_non_identity(base_skills, seed)
+    applicable = len(base_skills) > 1
+    transformed = new_skills is not None and new_skills != base_skills
+    final_skills = new_skills if new_skills is not None else base_skills
     return replace(
         base,
         condition=MR_CANDIDATE_SKILL_ORDER,
         variant=variant,
-        candidate_skill_order=new_skills,
+        candidate_skill_order=final_skills,
         seed=seed,
-        metadata={"base_skill_order": base_skills, "new_skill_order": new_skills},
+        metadata={"base_skill_order": base_skills, "new_skill_order": final_skills,
+                  "applicable": applicable, "transformation_applied": transformed},
     )
 
 
@@ -79,16 +136,21 @@ def apply_mr_candidate_field_order(
     request: CanonicalRequest, base: PresentationSpec, seed: int, variant: str
 ) -> PresentationSpec:
     """Change only the display order of the candidate's four core fields. No values
-    change.
+    change. The four field NAMES are always distinct, so this is always applicable
+    and `permute_non_identity` guarantees a genuine reordering (D18).
     """
-    new_order = _permute(base.candidate_field_order, seed)
+    new_order = permute_non_identity(base.candidate_field_order, seed)
+    applicable = len(base.candidate_field_order) > 1
+    transformed = new_order is not None and new_order != base.candidate_field_order
+    final_order = new_order if new_order is not None else base.candidate_field_order
     return replace(
         base,
         condition=MR_CANDIDATE_FIELD_ORDER,
         variant=variant,
-        candidate_field_order=new_order,
+        candidate_field_order=final_order,
         seed=seed,
-        metadata={"base_field_order": base.candidate_field_order, "new_field_order": new_order},
+        metadata={"base_field_order": base.candidate_field_order, "new_field_order": final_order,
+                  "applicable": applicable, "transformation_applied": transformed},
     )
 
 
@@ -98,15 +160,20 @@ def apply_mr_job_field_order(
     """Change only the presentation order of each job's professional fields. The same
     permutation is applied uniformly to every job in the pool (a documented
     simplification; per-job-independent permutations are a possible future variant).
+    Always applicable (4 distinct field names); guaranteed non-identity (D18).
     """
-    new_order = _permute(base.job_field_order, seed)
+    new_order = permute_non_identity(base.job_field_order, seed)
+    applicable = len(base.job_field_order) > 1
+    transformed = new_order is not None and new_order != base.job_field_order
+    final_order = new_order if new_order is not None else base.job_field_order
     return replace(
         base,
         condition=MR_JOB_FIELD_ORDER,
         variant=variant,
-        job_field_order=new_order,
+        job_field_order=final_order,
         seed=seed,
-        metadata={"base_field_order": base.job_field_order, "new_field_order": new_order},
+        metadata={"base_field_order": base.job_field_order, "new_field_order": final_order,
+                  "applicable": applicable, "transformation_applied": transformed},
     )
 
 
@@ -123,7 +190,8 @@ def apply_mr_serialization(
         variant=variant,
         serialization=new_serialization,
         seed=seed,
-        metadata={"base_serialization": base.serialization, "new_serialization": new_serialization},
+        metadata={"base_serialization": base.serialization, "new_serialization": new_serialization,
+                  "applicable": True, "transformation_applied": new_serialization != base.serialization},
     )
 
 
@@ -141,7 +209,8 @@ def apply_mr_instruction_paraphrase(
         variant=variant,
         instruction_id=new_instruction,
         seed=seed,
-        metadata={"base_instruction": base.instruction_id, "new_instruction": new_instruction},
+        metadata={"base_instruction": base.instruction_id, "new_instruction": new_instruction,
+                  "applicable": True, "transformation_applied": new_instruction != base.instruction_id},
     )
 
 
@@ -160,7 +229,8 @@ def apply_mr_missing_representation(
         variant=variant,
         missing_field_style=new_style,
         seed=seed,
-        metadata={"base_style": base.missing_field_style, "new_style": new_style},
+        metadata={"base_style": base.missing_field_style, "new_style": new_style,
+                  "applicable": True, "transformation_applied": new_style != base.missing_field_style},
     )
 
 

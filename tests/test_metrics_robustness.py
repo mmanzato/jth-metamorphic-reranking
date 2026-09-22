@@ -96,3 +96,20 @@ def test_target_dropout_not_triggered_when_target_stays_in_top_k():
     transformed = transformed[:5] + tail  # top 5 order preserved
     assert target_dropout(source, transformed, "J03", k=5) is False
 
+
+def test_rbo_p09_cumulative_weight_math():
+    """D19 correction: for p=0.9, cumulative weight through depth 10 is ~65% (NOT the
+    previously mis-stated ~86%, which was actually the depth-20 figure), and through
+    depth 20 is ~88%. Cumulative weight through depth d is `1 - p^d`.
+    """
+    p = 0.9
+    weight_at_10 = 1 - p**10
+    weight_at_20 = 1 - p**20
+
+    assert weight_at_10 == pytest.approx(0.6513, abs=1e-4)
+    assert weight_at_20 == pytest.approx(0.8784, abs=1e-4)
+    # The old, wrong claim ("~86% by depth 10") must not hold:
+    assert weight_at_10 != pytest.approx(0.86, abs=0.01)
+    # Depth-20 weight must exceed depth-10 weight (monotonically increasing coverage).
+    assert weight_at_20 > weight_at_10
+

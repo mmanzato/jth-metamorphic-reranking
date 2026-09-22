@@ -117,8 +117,11 @@ def main() -> None:
     figures_dir = root / paths_cfg["figures_dir"]
     figures_dir.mkdir(parents=True, exist_ok=True)
 
-    robustness_df = pd.read_csv(tables_dir / f"{args.which}_{args.model}_robustness.csv")
-    repeat_df = pd.read_csv(tables_dir / f"{args.which}_{args.model}_repeat_control_stability.csv")
+    # D21: figures are built from the QUERY-LEVEL (already-aggregated, no-op-excluded)
+    # tables -- never the raw per-variant/per-replicate ones -- so a figure never
+    # visually implies more independent observations than there are queries.
+    robustness_df = pd.read_csv(tables_dir / f"{args.which}_{args.model}_robustness_query_level.csv")
+    repeat_df = pd.read_csv(tables_dir / f"{args.which}_{args.model}_repeat_control_query_level.csv")
 
     t3 = table_retriever_effectiveness(tables_dir, args.which, args.model)
     t3.to_csv(tables_dir / f"{args.which}_{args.model}_table3_retriever_effectiveness.csv")
@@ -132,11 +135,12 @@ def main() -> None:
     else:
         logger.warning("No statistics table found at %s; run scripts/12_run_statistics.py first.", stats_path)
 
-    fig_rbo_by_mr(robustness_df, figures_dir / f"{args.which}_rbo_by_mr.pdf")
-    fig_mard_by_mr(robustness_df, figures_dir / f"{args.which}_mard_by_mr.pdf")
-    fig_repeat_vs_mr(robustness_df, repeat_df, figures_dir / f"{args.which}_repeat_vs_mr.pdf")
-    fig_robustness_vs_completeness(robustness_df, figures_dir / f"{args.which}_robustness_vs_completeness.pdf")
-    fig_robustness_by_cold_start(robustness_df, figures_dir / f"{args.which}_robustness_by_cold_start.pdf")
+    fig_prefix = f"{args.which}_{args.model}"
+    fig_rbo_by_mr(robustness_df, figures_dir / f"{fig_prefix}_rbo_by_mr.pdf")
+    fig_mard_by_mr(robustness_df, figures_dir / f"{fig_prefix}_mard_by_mr.pdf")
+    fig_repeat_vs_mr(robustness_df, repeat_df, figures_dir / f"{fig_prefix}_repeat_vs_mr.pdf")
+    fig_robustness_vs_completeness(robustness_df, figures_dir / f"{fig_prefix}_robustness_vs_completeness.pdf")
+    fig_robustness_by_cold_start(robustness_df, figures_dir / f"{fig_prefix}_robustness_by_cold_start.pdf")
     logger.info("Figures written to %s", figures_dir)
 
 

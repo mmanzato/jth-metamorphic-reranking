@@ -21,6 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from jth_mr.llm.registry import resolve_model  # noqa: E402
+from jth_mr.llm.safety import PaidApiNotAuthorizedError, require_paid_api_authorization  # noqa: E402
 from jth_mr.llm.schemas import RankingRequest  # noqa: E402
 from jth_mr.utils.config import find_project_root, load_config  # noqa: E402
 from jth_mr.utils.logging import get_logger  # noqa: E402
@@ -61,6 +62,9 @@ def main() -> None:
     parser.add_argument("--which", choices=["pilot", "final"], required=True)
     parser.add_argument("--model", required=True)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--allow-paid-api", action="store_true",
+                         help="Required to actually call a billed external provider. See scripts/"
+                              "08_run_source_condition.py --allow-paid-api (D22).")
     parser.add_argument("--max-requests", type=int, default=None)
     parser.add_argument("--max-cost-usd", type=float, default=None)
     args = parser.parse_args()
@@ -116,6 +120,11 @@ def main() -> None:
     if args.dry_run:
         logger.info("--dry-run: stopping before sending any request.")
         return
+    try:
+        require_paid_api_authorization(model_config.provider, args.allow_paid_api)
+    except PaidApiNotAuthorizedError as exc:
+        logger.error(str(exc))
+        sys.exit(1)
     if args.max_requests is not None and n_requests > args.max_requests:
         logger.error("Planned %d requests exceeds --max-requests=%d. Aborting.", n_requests, args.max_requests)
         sys.exit(1)

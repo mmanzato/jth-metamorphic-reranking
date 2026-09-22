@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import numpy as np
+import pytest
+
 from jth_mr.statistics.bootstrap import bootstrap_mean_ci, paired_bootstrap_diff_ci
-from jth_mr.statistics.hypothesis_tests import paired_permutation_test
+from jth_mr.statistics.hypothesis_tests import format_p_value, paired_permutation_test
 from jth_mr.statistics.multiple_testing import benjamini_hochberg
 
 
@@ -59,3 +62,56 @@ def test_benjamini_hochberg_rejects_clearly_significant():
 def test_benjamini_hochberg_empty_input():
     result = benjamini_hochberg([], alpha=0.05)
     assert result["rejected"] == []
+
+
+def test_permutation_pvalue_never_zero():
+    """D20: even when the observed statistic is more extreme than every single one of
+    B permuted statistics, p_value must be (0+1)/(B+1), never exactly 0.0.
+    """
+    # Constant, maximal-magnitude difference -> observed is (almost certainly) more
+    # extreme than all sign-flip permutations except the identity flip itself.
+    a = [1.0] * 40
+    b = [0.0] * 40
+    result = paired_permutation_test(a, b, n_permutations=5000, seed=7)
+    assert result["p_value"] > 0.0
+    assert result["p_value"] >= 1.0 / (5000 + 1) - 1e-12
+    assert result["p_value"] == pytest.approx(1.0 / 5001)
+
+
+def test_permutation_pvalue_formula_is_b_plus_1_over_B_plus_1():
+    a = [1.0] * 40
+    b = [0.0] * 40
+    n_perm = 3000
+    result = paired_permutation_test(a, b, n_permutations=n_perm, seed=7)
+    # b (count of permutations at least as extreme) recoverable from the formula:
+    b_count = round(result["p_value"] * (n_perm + 1) - 1)
+    assert b_count >= 0
+    assert result["p_value"] == pytest.approx((b_count + 1) / (n_perm + 1))
+
+
+def test_format_p_value_never_prints_exact_zero():
+    formatted = format_p_value(0.0, n_permutations=10000)
+    assert formatted.startswith("p < ")
+    assert formatted not in ("p = 0", "p = 0.0000", "p < 0", "p < 0.0000")
+    assert "0.0000" not in format_p_value(1.0 / 10001, n_permutations=10000)
+    assert format_p_value(0.5, n_permutations=10000).startswith("p = 0.5")
+
+
+def test_bh_adjusted_pvalues_valid():
+    """Raw p-values from paired_permutation_test are always > 0 (D20); their BH
+    adjustment must always be > 0 and <= 1.
+    """
+    rng = np.random.default_rng(0)
+    raw_p_values = []
+    for _ in range(10):
+        a = rng.normal(0, 1, size=20).tolist()
+        b = rng.normal(0, 1, size=20).tolist()
+        result = paired_permutation_test(a, b, n_permutations=500, seed=1)
+        assert result["p_value"] > 0.0
+        raw_p_values.append(result["p_value"])
+
+    fdr = benjamini_hochberg(raw_p_values, alpha=0.05)
+    for adjusted in fdr["adjusted_p_values"]:
+        assert adjusted > 0.0
+        assert adjusted <= 1.0
+

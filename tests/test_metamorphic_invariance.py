@@ -17,6 +17,7 @@ from jth_mr.metamorphic.invariance import (
     MR_JOB_ORDER,
     MR_SERIALIZATION,
     apply_relation,
+    permute_non_identity,
 )
 from jth_mr.metamorphic.monotonicity import build_monotonicity_case, first_valid_monotonicity_case
 
@@ -162,3 +163,87 @@ def test_no_valid_monotonicity_case_when_candidate_has_everything():
     )
     case = build_monotonicity_case(request, "jobX")
     assert case is None
+
+
+# --- D18: no-op metamorphic transformations (Issue 5) -----------------------------
+
+def test_non_identity_permutation_guaranteed_for_n_ge_2():
+    """permute_non_identity must NEVER return the identity for len(items) >= 2,
+    across many seeds -- including short lists (2-3 items) where a naive single
+    shuffle has a non-negligible chance of landing on the identity by chance.
+    """
+    items = ("a", "b")
+    for seed in range(200):  # 200 seeds against a 2-item list: a naive shuffle would
+        result = permute_non_identity(items, seed)  # be identity ~50% of the time.
+        assert result is not None
+        assert result != items
+        assert sorted(result) == sorted(items)
+
+    items4 = ("skills", "expertise_area", "job_category", "contract_type")
+    for seed in range(200):  # 1/24 chance of identity per naive shuffle.
+        result = permute_non_identity(items4, seed)
+        assert result is not None
+        assert result != items4
+        assert sorted(result) == sorted(items4)
+
+
+def test_non_identity_permutation_not_applicable_for_short_lists():
+    assert permute_non_identity((), 0) is None
+    assert permute_non_identity(("only_one",), 0) is None
+
+
+def test_non_identity_permutation_all_equal_elements_is_not_applicable():
+    """Pathological case: every element identical -- no permutation is observably
+    different, so this must resolve to NOT_APPLICABLE (None), not loop forever.
+    """
+    assert permute_non_identity(("x", "x", "x"), 0) is None
+
+
+def test_noop_mr_marked_not_applicable(sample_request, base_spec):
+    """A candidate with a single skill token has no non-identity skill-order
+    permutation -- audit_invariance must report NOT_APPLICABLE, never PASSED, and
+    run_audit_or_raise must NOT raise for it (it is not a bug, just not a valid test
+    case for this query).
+    """
+    from dataclasses import replace
+
+    single_skill_request = replace(sample_request, candidate_fields={
+        **sample_request.candidate_fields, "skills": ("python",),
+    })
+    transformed_spec = apply_relation(MR_CANDIDATE_SKILL_ORDER, single_skill_request, base_spec, seed=1, variant="v1")
+    result = audit_invariance(single_skill_request, base_spec, transformed_spec)
+
+    assert result.status == "NOT_APPLICABLE"
+    assert result.passed is False  # NOT_APPLICABLE must never be reported as passed
+    assert result.details["applicable"] is False
+    run_audit_or_raise(result)  # must NOT raise -- NOT_APPLICABLE is not a failure
+
+
+def test_invalid_mr_excluded_when_transformation_not_applied(sample_request, base_spec):
+    """If a permutation-based MR's rendered dimension is byte-identical to source
+    (an applicable case that nonetheless didn't change anything -- the actual no-op
+    bug), audit_invariance must report status=FAILED and run_audit_or_raise must
+    raise, so the caller excludes/never-sends this condition.
+    """
+    from dataclasses import replace
+
+    # Force a no-op by setting job_order identical to the source's job_order while
+    # still labeling it as an MR_JOB_ORDER condition (simulates what the old
+    # `_permute` bug could produce by chance).
+    noop_spec = replace(base_spec, condition=MR_JOB_ORDER, variant="v1", job_order=base_spec.job_order)
+    result = audit_invariance(sample_request, base_spec, noop_spec)
+
+    assert result.status == "FAILED"
+    assert result.details["applicable"] is True
+    assert result.details["transformation_applied"] is False
+    assert result.details["failure_reason"] == "no_op_transformation"
+    with pytest.raises(MetamorphicAuditError):
+        run_audit_or_raise(result)
+
+
+def test_passed_status_only_when_applicable_and_transformed(sample_request, base_spec):
+    transformed_spec = apply_relation(MR_JOB_ORDER, sample_request, base_spec, seed=99, variant="v1")
+    result = audit_invariance(sample_request, base_spec, transformed_spec)
+    assert result.status == "PASSED"
+    assert result.details["applicable"] is True
+    assert result.details["transformation_applied"] is True

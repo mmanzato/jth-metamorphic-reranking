@@ -253,9 +253,15 @@ finite item set with indefinite/partial-list robustness properties, matches the
 paper-independent, general recommender-systems/IR literature on rank-list comparison,
 and top-weighting is appropriate here because a hiring re-ranker's practical impact is
 concentrated in the first few positions. `p=0.9` is a documented, commonly-used
-configuration in the RBO literature (it puts ~86% of the weight on the top 10 ranks for
-a list of 20) and is kept fully configurable
+configuration in the RBO literature and is kept fully configurable
 (`configs/experiment.yaml: robustness.rbo_p`).
+
+**[CORRECTED 2026-09-23 — see D19]** The sentence originally here claimed p=0.9 "puts
+~86% of the weight on the top 10 ranks for a list of 20." That specific number was
+wrong (it conflated the top-10 and top-20 cumulative masses). The corrected figures are
+in D19: ~65% of cumulative weight is realized by depth 10, ~88% by depth 20, for
+p=0.9. This does not change the decision to use p=0.9 — see D19 for why the correction
+does not, by itself, motivate revisiting that choice.
 
 **How to apply**: `src/jth_mr/metrics/robustness.py::rank_biased_overlap()`. Uses
 Webber et al.'s equal-depth extrapolation term (`+ p^l`) so that two identical rankings
@@ -360,3 +366,243 @@ graceful fallback path is documented in the README rather than silently blocking
 
 **How to apply**: `pyproject.toml`, `Makefile: check` target verifies which tool is
 available and reports which path was used.
+
+---
+
+# Correction and validation phase (2026-09-23)
+
+After the 30-query pilot completed against `gpt-5.6-luna`, a review of the raw outputs
+found several methodological and implementation issues. This section documents each
+correction. No new API calls were made to find or fix any of them — all analysis below
+uses the cached `gpt-5.6-luna` responses collected during the pilot
+(`artifacts/raw_responses/gpt56_luna__*`).
+
+## D18 — No-op metamorphic transformations must not count as valid test cases
+
+**Decision**: every permutation-based invariance MR (`MR_JOB_ORDER`,
+`MR_CANDIDATE_SKILL_ORDER`, `MR_CANDIDATE_FIELD_ORDER`, `MR_JOB_FIELD_ORDER`) must
+produce a presentation that is byte-different from the source in its intended
+dimension, or the case must be explicitly excluded from analysis. Three outcomes are
+now distinguished for every audited condition (`AuditResult.status`):
+
+- **PASSED** — a non-identity transformation was possible and was actually applied,
+  with no unexpected field changes.
+- **NOT_APPLICABLE** — no non-identity transformation was mathematically possible for
+  this query (e.g. a candidate with 0 or 1 skill tokens has no non-identity skill-order
+  permutation). Not a bug; excluded from analysis; never counted as passed.
+- **FAILED** — either an applicable transformation did not actually change anything
+  (the random permutation happened to equal the identity — the bug this decision
+  fixes), or an unexpected field changed outside the intended dimension. The pipeline
+  must not send this prompt to any provider (`run_audit_or_raise` raises).
+
+**Why**: auditing a `PresentationSpec` for "nothing unexpected changed" is necessary
+but not sufficient — it says nothing about whether the *intended* thing changed at all.
+`random.Random(seed).shuffle()` on a short list (e.g. 4 field names, or a candidate's
+2-token skill list) has a non-negligible chance of landing on the identity permutation
+purely by chance (1/24 for 4 items, 1/2 for 2 items). A review of the pilot's 293
+already-sent MR prompts, re-audited from the saved prompt JSON files (see D23's
+`scripts/14_reaudit_prompts.py`, which made zero API calls), found:
+
+| MR | requested | applicable | transformed | not_applicable | **failed (no-op)** |
+|---|---|---|---|---|---|
+| MR_JOB_ORDER | 90 | 90 | 90 | 0 | 0 |
+| MR_CANDIDATE_FIELD_ORDER | 30 | 30 | 27 | 0 | **3** |
+| MR_JOB_FIELD_ORDER | 30 | 30 | 28 | 0 | **2** |
+| MR_CANDIDATE_SKILL_ORDER | 30 | 22 | 18 | 8 | **4** |
+| MR_SERIALIZATION | 30 | 30 | 30 | 0 | 0 |
+| MR_INSTRUCTION_PARAPHRASE | 30 | 30 | 30 | 0 | 0 |
+| MR_MISSING_REPRESENTATION | 23 | 23 | 23 | 0 | 0 |
+
+9 genuine no-op cases (FAILED) and 8 NOT_APPLICABLE cases (all `MR_CANDIDATE_SKILL_ORDER`,
+all candidates with <= 1 skill token) — 17 of 263 audited MR conditions (6.5%) were
+invalid for analysis and had been silently included in the original pilot statistics.
+
+**How to apply**:
+- `src/jth_mr/metamorphic/invariance.py::permute_non_identity()` replaces the bare
+  `random.shuffle`-based `_permute()` for all four permutation MRs going forward: it
+  retries with deterministically-derived seeds (`derive_seed(seed, "retry", attempt)`)
+  up to 50 times, then falls back to a forced swap of the first differing pair, and
+  returns `None` (mapped to `applicable=False`) when `len(items) <= 1`. This makes
+  future no-op FAILED cases vanishingly rare (they can now only occur if
+  `permute_non_identity`'s own guarantee has a bug, which is unit-tested) and properly
+  routes true NOT_APPLICABLE cases.
+- `src/jth_mr/metamorphic/audit.py::audit_invariance()` computes `applicable`,
+  `transformation_applied`, `source_hash`, and `transformed_hash` directly from
+  content hashes of the relevant presentation dimension (not from
+  `PresentationSpec.metadata`, which a caller could omit) — see `_dimension_value()` /
+  `_dimension_applicable()`.
+- The **existing pilot's already-cached responses are NOT discarded or re-requested**.
+  Instead, the 9 FAILED cases are marked `INVALID_FOR_ANALYSIS` and excluded from every
+  statistical summary (`artifacts/audit/invalid_existing_mr_cases.csv`); the 8
+  NOT_APPLICABLE cases were never valid test cases in the first place and are excluded
+  the same way. `requires_future_reexecution=True` is recorded for the 9 genuine FAILED
+  cases so a future run can specifically target them if the study is ever re-run for
+  those (query, MR) pairs; this correction phase does **not** re-execute them (per its
+  explicit no-new-API-calls constraint).
+
+---
+
+## D19 — RBO p=0.9 cumulative-weight correction
+
+**Decision**: correct the stated cumulative-weight figures for `p=0.9` (D12 originally
+claimed "~86% of the weight on the top 10 ranks for a list of 20", which was wrong).
+
+For the geometric weighting underlying RBO, the cumulative weight realized through
+depth `d` is `1 - p^d`. For `p = 0.9`:
+
+- depth 10: `1 - 0.9^10 = 1 - 0.3487 ≈ 0.6513` → **~65%**, not ~86%.
+- depth 20: `1 - 0.9^20 = 1 - 0.1216 ≈ 0.8784` → **~88%** (this is the number that was
+  mistakenly attributed to depth 10 in the original D12 text).
+
+**Why**: this is a plain arithmetic correction, verified independently
+(`1 - 0.9**10 = 0.6513215599`, `1 - 0.9**20 = 0.8784233454`) and now covered by a
+regression test (`tests/test_metrics_robustness.py::test_rbo_p09_cumulative_weight_math`).
+It does **not** change the decision to use `p=0.9`: the qualitative justification for
+`p=0.9` (D12) was that RBO should be meaningfully top-weighted but still let ranks
+beyond the top 10 contribute non-negligibly for a 20-item list, which the *corrected*
+numbers still support (65% of weight in the top half of the list, the remaining 35%
+spread over ranks 11-20, is a defensible middle ground for this task -- not so
+top-heavy that ranks 6-20 are irrelevant, not so flat that RBO degenerates toward an
+unweighted overlap measure). No change to `configs/experiment.yaml: robustness.rbo_p`
+was made or is warranted by this correction alone.
+
+**How to apply**: `docs/METHODOLOGICAL_DECISIONS.md` D12 (annotated in place, not
+deleted, per this log's append-only convention); no code changes (the RBO
+*implementation* was already mathematically correct -- only the prose description of
+its weighting was wrong).
+
+---
+
+## D20 — Permutation-test p-values must never display as exactly zero
+
+**Decision**: `paired_permutation_test()` now reports `p = (b + 1) / (B + 1)` (the
+finite-sample-corrected estimator), not the naive `b / B`, where `b` is the count of
+permuted statistics at least as extreme as observed and `B` is the number of
+permutations. A separate `format_p_value()` helper renders `"p < <min_achievable>"`
+for display when `b == 0`, rather than a misleadingly precise `"p = 0.0000"`.
+
+**Why**: with `B = 10,000` permutations, `b / B` can be exactly `0.0` whenever the
+observed statistic is more extreme than all 10,000 resampled ones -- which is exactly
+what happened for `MR_JOB_ORDER` in the original pilot statistics
+(`artifacts/statistics/pilot_gpt56_luna_mr_statistics.csv` showed
+`paired_test_p_value = 0.0000`). A permutation test with `B` permutations cannot
+resolve a p-value finer than `1/(B+1)` by construction (Davison & Hinkley 1997; North,
+Curtis & Sham 2002) -- reporting an exact `0` overstates precision and is not a valid
+probability (a true p-value is always strictly positive). The `+1` in numerator and
+denominator treats the observed statistic as a member of its own null-reference
+distribution, which is the standard, unbiased correction.
+
+**How to apply**: `src/jth_mr/statistics/hypothesis_tests.py`. Benjamini-Hochberg
+correction (`multiple_testing.py`) is applied only to these corrected, strictly-positive
+raw p-values -- unit-tested (`tests/test_statistics.py`,
+`test_permutation_pvalue_never_zero`, `test_bh_adjusted_pvalues_valid`) to confirm
+`raw_p > 0`, `adjusted_p > 0`, and `adjusted_p <= 1` always hold.
+
+---
+
+## D21 — Query-level clustering is the statistical unit for MRs with multiple variants per query
+
+**Decision**: `MR_JOB_ORDER` has 3 permuted variants per query (90 raw rankings for 30
+queries), and the exact-repeat control has 3 replicates per query (3 pairwise
+comparisons per query). These raw per-variant/per-pair observations are **not**
+independent statistical units. The primary statistical unit remains the query
+(D13) — for any MR with multiple variants, `metric_q,m = mean(metric over all valid
+variants of m for query q)` is computed first, and every bootstrap CI, paired
+permutation test, and summary statistic operates on the resulting one-row-per-query
+table (`n = 30` for the pilot), never on the raw `n = 90` (or however many) rows.
+
+**Why**: the three `MR_JOB_ORDER` permutations of the same query share the same
+candidate, the same job pool, and the same underlying model behavior for that
+candidate — they are repeated measurements of "how much does this one query's ranking
+move under a job-order permutation," not three independent draws of "how much does
+job-order permutation destabilize rankings in general." Treating them as 90
+independent observations would understate the true sampling variance (pseudo-
+replication) and inflate apparent statistical significance -- exactly the mechanism
+that produced the spuriously small `MR_JOB_ORDER` p-value in the original pilot
+statistics. The same argument applies identically to the repeat-control replicate
+pairs (D14/D17's "exact-repeat control" already existed, but its own internal
+clustering by query was not accounted for in the original pilot statistics -- this
+was an oversight in the initial implementation of D13/D14, not a new methodological
+position).
+
+**Method chosen**: mean-over-variants-per-query aggregation (the "preferred main
+approach" from the task brief), not cluster bootstrap. Both are valid; mean
+aggregation was chosen for simplicity, transparency, and because it makes the
+"n_queries vs. n_raw_variants" distinction trivial to report and audit (a cluster
+bootstrap's effective sample size is less immediately legible in a results table).
+
+**How to apply**: `src/jth_mr/statistics/clustering.py::aggregate_to_query_level()`,
+used by `scripts/11_evaluate.py` (produces both a raw per-variant robustness table AND
+a `*_query_level.csv` aggregated table) and `scripts/12_run_statistics.py` (bootstrap
+CIs and paired permutation tests run ONLY on the query-level table). Every MR's
+statistics row reports `n_queries`, `variants_per_query`, and `n_raw_variant_rows`
+separately -- unit-tested
+(`tests/test_statistics_clustering.py::test_job_order_variants_clustered_by_query`,
+`test_repeat_control_clustered_by_query`).
+
+---
+
+## D22 — Explicit, separate authorization is required before any paid external API call
+
+**Decision**: `scripts/08_run_source_condition.py` and
+`scripts/10_run_metamorphic_experiment.py` now require an explicit `--allow-paid-api`
+flag before instantiating or calling any provider other than `dummy` (or a
+local/free provider such as `ollama`/`mlx`). Without the flag, the scripts still print
+the full cost-estimate block (provider, model, pending requests, estimated input/
+output tokens, estimated cost, configured budget caps) and then refuse to proceed,
+exiting with a clear error naming the missing flag. `--dry-run` continues to work
+without the flag (it never calls a provider regardless) and is unaffected.
+
+**Why**: during the initial pilot, real `gpt-5.6-luna` API calls were made in the same
+session that built the pipeline, without a separate, explicit, hard-to-miss
+authorization step distinct from "the code happens to be capable of calling the API."
+The user's own workflow expectation was that the pipeline would stop and wait before
+any paid execution. A cost estimate followed by proceeding on the same command is not
+a sufficient safeguard against accidental spend (e.g. a script run with the wrong
+`--model`, or a forgotten `--dry-run`). A separate, named, opt-in flag that gates
+*construction* of a paid provider (not just its invocation) is a stronger and more
+legible guarantee: the absence of `--allow-paid-api` is enough to verify, by reading
+the command, that no money could have been spent.
+
+**How to apply**: `src/jth_mr/llm/safety.py::require_paid_api_authorization()` is the
+single gate function both runner scripts call; `PAID_PROVIDERS = {"openai",
+"anthropic"}` names which providers require it. Unit-tested without making any real
+API call (`tests/test_llm_safety.py`): blocked-by-default, dummy/local unaffected,
+dry-run never reaches the gate, resume logic still skips already-completed requests
+regardless of the flag.
+
+---
+
+## D23 — Run-specific artifact provenance; no silently-overwritable generic filenames
+
+**Decision**: every analysis table must be traceable to the exact provider/model/
+strategy/sample that produced it. `scripts/11_evaluate.py`, `12_run_statistics.py`,
+and `13_make_tables_figures.py` already required `--model` and wrote to
+`{which}_{model}_*.csv` as of the prior session's D-series work (see the git history);
+this correction phase (a) audited every file under `artifacts/` that predates that
+naming convention, (b) archived (never deleted) the ones that are stale or ambiguous,
+and (c) added an explicit, non-destructive re-audit tool
+(`scripts/14_reaudit_prompts.py`) plus a provenance report generator.
+
+**Why**: the pilot's `artifacts/tables/` directory ended up containing generically-
+named files (`pilot_effectiveness.csv`, `pilot_table3_retriever_effectiveness.csv`,
+etc.) written at different times by different providers (`DummyProvider` then later
+`gpt-5.6-luna`), because those scripts originally wrote to a filename with no model
+key. By the time this was investigated, `pilot_table3_retriever_effectiveness.csv`
+(last written by the DummyProvider run, mtime 18:59) sat next to
+`pilot_gpt56_luna_table3_retriever_effectiveness.csv` (the real, later result, mtime
+19:19) with materially different numbers (NDCG@10 0.2496 vs 0.5964) and no filename
+signal to tell them apart -- exactly the risk this decision closes off. Root-cause
+trace: `artifacts/audit/artifact_provenance.csv` (see `scripts/15_audit_artifacts.py`).
+
+**How to apply**: (1) generic, model-ambiguous filenames produced before this fix are
+moved to `artifacts/archive/` with a `README.txt` explaining why, never silently
+deleted; (2) `artifacts/audit/artifact_provenance.csv` classifies every artifact file
+as `valid_gpt56_luna`, `valid_dummy`, `stale_superseded`, or `unknown_provenance` with
+a `reason` column; (3) `src/jth_mr/utils/consistency.py` adds assertions used by the
+evaluate/statistics scripts: a single-model table may not contain more than one
+`model_id`/`provider`, a ranking must contain exactly the candidate pool's job count
+with no duplicates, and a transformed ranking's job set must match its query's source
+ranking's job set (never comparing rankings from different models/queries/pools).
+Unit-tested in `tests/test_consistency.py` and `tests/test_artifact_provenance.py`.
+

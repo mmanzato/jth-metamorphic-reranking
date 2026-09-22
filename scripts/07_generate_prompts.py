@@ -110,6 +110,7 @@ def main() -> None:
     n_prompts = 0
     n_skipped_secondary = 0
     n_skipped_monotonicity = 0
+    n_not_applicable = 0
 
     for row in sample.itertuples(index=False):
         query_id = row.query_id
@@ -141,7 +142,14 @@ def main() -> None:
                 transformed_spec = apply_relation(mr_name, request, base_spec, mr_seed, variant)
                 audit_result = audit_invariance(request, base_spec, transformed_spec)
                 audit_rows.append({"query_id": query_id, "mr_name": mr_name, "variant": variant,
-                                    "passed": audit_result.passed, "details": json.dumps(audit_result.details, default=str)})
+                                    "passed": audit_result.passed, "status": audit_result.status,
+                                    "details": json.dumps(audit_result.details, default=str)})
+
+                if audit_result.status == "NOT_APPLICABLE":
+                    # No non-identity transformation exists for this query (D18) --
+                    # not an error, just skip; do not generate a prompt.
+                    n_not_applicable += 1
+                    continue
                 try:
                     run_audit_or_raise(audit_result)
                 except MetamorphicAuditError:
@@ -163,7 +171,11 @@ def main() -> None:
             transformed_spec = apply_relation(mr_name, request, base_spec, mr_seed, "v1")
             audit_result = audit_invariance(request, base_spec, transformed_spec)
             audit_rows.append({"query_id": query_id, "mr_name": mr_name, "variant": "v1",
-                                "passed": audit_result.passed, "details": json.dumps(audit_result.details, default=str)})
+                                "passed": audit_result.passed, "status": audit_result.status,
+                                "details": json.dumps(audit_result.details, default=str)})
+            if audit_result.status == "NOT_APPLICABLE":
+                n_not_applicable += 1
+                continue
             try:
                 run_audit_or_raise(audit_result)
             except MetamorphicAuditError:
@@ -198,11 +210,15 @@ def main() -> None:
     audit_path = tables_dir / f"metamorphic_audit_{args.which}.csv"
     audit_df.to_csv(audit_path, index=False)
 
-    n_failed_audits = int((~audit_df["passed"]).sum()) if len(audit_df) else 0
+    n_failed_audits = int((audit_df["status"] == "FAILED").sum()) if len(audit_df) else 0
+    n_not_applicable_rows = int((audit_df["status"] == "NOT_APPLICABLE").sum()) if len(audit_df) else 0
     logger.info("Generated %d prompts for %d queries ('%s').", n_prompts, len(sample), args.which)
-    logger.info("Audit table written to %s (%d rows, %d failures).", audit_path, len(audit_df), n_failed_audits)
+    logger.info("Audit table written to %s (%d rows: %d PASSED, %d NOT_APPLICABLE, %d FAILED).",
+                audit_path, len(audit_df), len(audit_df) - n_failed_audits - n_not_applicable_rows,
+                n_not_applicable_rows, n_failed_audits)
     logger.info("Skipped MR_MISSING_REPRESENTATION for %d queries (no missing core field).", n_skipped_secondary)
     logger.info("Skipped MR_MONOTONICITY for %d queries (no valid counterfactual skill found).", n_skipped_monotonicity)
+    logger.info("NOT_APPLICABLE (no non-identity transformation possible): %d cases.", n_not_applicable)
 
     if n_failed_audits:
         logger.error("%d metamorphic audits FAILED. Inspect %s before proceeding.", n_failed_audits, audit_path)

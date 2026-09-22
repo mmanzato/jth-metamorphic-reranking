@@ -96,6 +96,27 @@ def canonicalize(request: CanonicalRequest) -> str:
 
 @dataclass
 class AuditResult:
+    """Result of auditing one metamorphic condition.
+
+    `status` is the authoritative three-way outcome (added 2026-09-23, see
+    docs/METHODOLOGICAL_DECISIONS.md D18):
+
+    - "PASSED": the transformation is applicable, was genuinely applied (differs from
+      source in exactly its intended dimension), and no unexpected field changed.
+    - "NOT_APPLICABLE": no non-identity transformation was mathematically possible for
+      this query (e.g. permuting a candidate's single-skill list). Not a bug, not a
+      valid test case -- must be excluded from statistical summaries, never counted as
+      passed.
+    - "FAILED": either the transformation was applicable but did not actually change
+      anything (a no-op that should have been a real transformation), or it changed
+      something outside its intended dimension. The pipeline must not send this
+      prompt to any provider (`run_audit_or_raise`).
+
+    `passed` is kept as a simple boolean convenience (`status == "PASSED"`) for
+    call sites that only need a yes/no gate.
+    """
+
     mr_name: str
     passed: bool
     details: dict
+    status: str = "PASSED"
