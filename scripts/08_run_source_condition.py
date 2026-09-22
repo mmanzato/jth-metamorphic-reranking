@@ -34,7 +34,6 @@ import pandas as pd
 
 from jth_mr.llm.registry import resolve_model  # noqa: E402
 from jth_mr.llm.schemas import RankingRequest  # noqa: E402
-from jth_mr.reranking.listwise import ListwiseReRanker  # noqa: E402
 from jth_mr.utils.config import find_project_root, load_config  # noqa: E402
 from jth_mr.utils.logging import get_logger  # noqa: E402
 from jth_mr.utils.manifests import ManifestWriter, new_run_id  # noqa: E402
@@ -82,6 +81,9 @@ def main() -> None:
     parser.add_argument("--max-requests", type=int, default=None)
     parser.add_argument("--max-cost-usd", type=float, default=None)
     parser.add_argument("--no-repeat-control", action="store_true", help="Skip exact-repeat replicates.")
+    parser.add_argument("--limit-queries", type=int, default=None,
+                         help="Smoke-test knob (Phase 23): only process the first N query_ids "
+                              "(deterministic, sorted) instead of the whole sample.")
     args = parser.parse_args()
 
     root = find_project_root()
@@ -91,13 +93,18 @@ def main() -> None:
 
     model_config, provider = resolve_model(models_cfg, args.model)
     strategy = exp_cfg["reranking_strategy"]
-    reranker = ListwiseReRanker()
 
     prompts_dir = root / paths_cfg["prompts_dir"] / args.which
     prompts = load_source_prompts(prompts_dir)
     if not prompts:
         logger.error("No source prompts found under %s. Run scripts/07_generate_prompts.py first.", prompts_dir)
         sys.exit(1)
+
+    if args.limit_queries is not None:
+        keep_ids = set(sorted(p["query_id"] for p in prompts)[:args.limit_queries])
+        prompts = [p for p in prompts if p["query_id"] in keep_ids]
+        logger.info("--limit-queries=%d: restricted to %d queries: %s",
+                    args.limit_queries, len(prompts), sorted(keep_ids))
 
     all_query_ids = [p["query_id"] for p in prompts]
     rc_cfg = exp_cfg["repeat_control"]

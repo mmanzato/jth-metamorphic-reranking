@@ -89,7 +89,7 @@ def main() -> None:
             eff_rows.append({"query_id": query_id, "model": args.model, "source_type": source_type,
                               **summary, **subgroup})
     effectiveness_df = pd.DataFrame(eff_rows)
-    eff_path = tables_dir / f"{args.which}_effectiveness.csv"
+    eff_path = tables_dir / f"{args.which}_{args.model}_effectiveness.csv"
     effectiveness_df.to_csv(eff_path, index=False)
     logger.info("Effectiveness table written to %s (%d rows).", eff_path, len(effectiveness_df))
 
@@ -139,7 +139,7 @@ def main() -> None:
                           **summary, **subgroup})
 
     robustness_df = pd.DataFrame(rob_rows)
-    rob_path = tables_dir / f"{args.which}_robustness.csv"
+    rob_path = tables_dir / f"{args.which}_{args.model}_robustness.csv"
     robustness_df.to_csv(rob_path, index=False)
     logger.info("Robustness table written to %s (%d rows).", rob_path, len(robustness_df))
 
@@ -163,12 +163,12 @@ def main() -> None:
                 repeat_stability_rows.append({"query_id": query_id, "model": args.model,
                                                "replicate_pair": f"{i+1}-{j+1}", **summary})
     repeat_df = pd.DataFrame(repeat_stability_rows)
-    repeat_path = tables_dir / f"{args.which}_repeat_control_stability.csv"
+    repeat_path = tables_dir / f"{args.which}_{args.model}_repeat_control_stability.csv"
     repeat_df.to_csv(repeat_path, index=False)
     logger.info("Repeat-control stability table written to %s (%d rows).", repeat_path, len(repeat_df))
 
     # --- Failures table ---
-    failures_path = tables_dir / f"{args.which}_failures.csv"
+    failures_path = tables_dir / f"{args.which}_{args.model}_failures.csv"
     failures[["request_id", "query_id", "condition", "variant", "replicate", "status"]].to_csv(failures_path, index=False)
     logger.info("Failures table written to %s (%d rows, %.1f%% of all responses).",
                 failures_path, len(failures), 100 * len(failures) / max(len(rankings), 1))
@@ -186,7 +186,7 @@ def main() -> None:
                 "estimated_cost_usd": m.get("estimated_cost_usd"), "actual_cost_usd": m.get("actual_cost_usd"),
             })
     cost_df = pd.DataFrame(cost_rows)
-    cost_path = tables_dir / f"{args.which}_cost.csv"
+    cost_path = tables_dir / f"{args.which}_{args.model}_cost.csv"
     cost_df.to_csv(cost_path, index=False)
     logger.info("Cost table written to %s (%d rows).", cost_path, len(cost_df))
 

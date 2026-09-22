@@ -44,8 +44,8 @@ def main() -> None:
     stats_dir = root / paths_cfg["statistics_dir"]
     stats_dir.mkdir(parents=True, exist_ok=True)
 
-    robustness_df = pd.read_csv(tables_dir / f"{args.which}_robustness.csv")
-    repeat_df = pd.read_csv(tables_dir / f"{args.which}_repeat_control_stability.csv")
+    robustness_df = pd.read_csv(tables_dir / f"{args.which}_{args.model}_robustness.csv")
+    repeat_df = pd.read_csv(tables_dir / f"{args.which}_{args.model}_repeat_control_stability.csv")
 
     if robustness_df.empty:
         logger.error("No robustness data found. Run scripts/11_evaluate.py first.")

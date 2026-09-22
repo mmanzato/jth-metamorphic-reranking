@@ -25,8 +25,8 @@ from jth_mr.utils.logging import get_logger  # noqa: E402
 logger = get_logger("scripts.13_make_tables_figures")
 
 
-def table_retriever_effectiveness(tables_dir: Path, which: str) -> pd.DataFrame:
-    eff = pd.read_csv(tables_dir / f"{which}_effectiveness.csv")
+def table_retriever_effectiveness(tables_dir: Path, which: str, model: str) -> pd.DataFrame:
+    eff = pd.read_csv(tables_dir / f"{which}_{model}_effectiveness.csv")
     return eff.groupby("source_type")[["hit_rate_at_1", "hit_rate_at_5", "hit_rate_at_10", "mrr", "ndcg_at_10"]].mean().round(4)
 
 
@@ -117,11 +117,11 @@ def main() -> None:
     figures_dir = root / paths_cfg["figures_dir"]
     figures_dir.mkdir(parents=True, exist_ok=True)
 
-    robustness_df = pd.read_csv(tables_dir / f"{args.which}_robustness.csv")
-    repeat_df = pd.read_csv(tables_dir / f"{args.which}_repeat_control_stability.csv")
+    robustness_df = pd.read_csv(tables_dir / f"{args.which}_{args.model}_robustness.csv")
+    repeat_df = pd.read_csv(tables_dir / f"{args.which}_{args.model}_repeat_control_stability.csv")
 
-    t3 = table_retriever_effectiveness(tables_dir, args.which)
-    t3.to_csv(tables_dir / f"{args.which}_table3_retriever_effectiveness.csv")
+    t3 = table_retriever_effectiveness(tables_dir, args.which, args.model)
+    t3.to_csv(tables_dir / f"{args.which}_{args.model}_table3_retriever_effectiveness.csv")
     logger.info("Table 3 (retriever vs. LLM effectiveness) written.\n%s", t3.to_string())
 
     stats_path = stats_dir / f"{args.which}_{args.model}_mr_statistics.csv"
