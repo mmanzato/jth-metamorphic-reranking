@@ -606,3 +606,63 @@ with no duplicates, and a transformed ranking's job set must match its query's s
 ranking's job set (never comparing rankings from different models/queries/pools).
 Unit-tested in `tests/test_consistency.py` and `tests/test_artifact_provenance.py`.
 
+---
+
+# Final-experiment preparation phase (2026-09-23)
+
+## D24 — RQ5 primary subgroup definitions frozen BEFORE any final-sample GPT result is observed
+
+**Decision**: for RQ5 (whether cold-start candidates, sparse profiles, or deep-funnel
+matches are differently affected by metamorphic instability), the PRIMARY subgroup
+comparisons for the final 500-query experiment's inferential statistics are frozen, in
+advance of running `scripts/08_run_source_condition.py` or
+`scripts/10_run_metamorphic_experiment.py` against the final sample, as exactly two
+levels per dimension:
+
+| Dimension | Primary levels |
+|---|---|
+| History | `cold` = 0 prior interactions; `non_cold` = >= 1 prior interaction |
+| Profile completeness | `complete` = completeness == 1.0; `incomplete` = completeness < 1.0 |
+| Recruitment stage depth | `shallow` = stage_depth in {0, 1, 2}; `advanced` = stage_depth >= 3 |
+
+The original finer-grained groupings already used elsewhere in this project --
+`cold_start_group` ∈ {cold, low_history, warm} (D-series query-builder default,
+`configs/experiment.yaml: cold_start_thresholds`) and the individual 0-9
+`stage_depth` values / the pilot's three-bin `stage_bin` ∈ {shallow, mid, deep}
+(`scripts/06_build_experiment_sample.py: STAGE_DEPTH_BINS`) -- are **kept and computed
+as before**, but are downgraded to descriptive/exploratory use only for the final run's
+primary RQ5 analysis. They remain the basis for the *sampling* stratification (D-series,
+unchanged) and for any figure that wants finer resolution, just not for the primary
+confirmatory RQ5 comparison.
+
+**Why**: the task brief's claim-discipline principle (D15) and general good practice
+for subgroup analysis require pre-registering the comparison groups before looking at
+the outcome data that will be split by them -- deciding the grouping *after* seeing
+which cut makes a result look stronger (or weaker) is a well-known source of
+inflated/spurious findings (researcher degrees of freedom). The original three-level
+`cold_start_group` and nine-level `stage_depth` are useful for *description* but would
+give a 500-query sample only a few dozen observations in some cells (e.g. `warm` was 29
+queries, `stage_depth=7` was 1 query in the final sample -- see
+`artifacts/reports/FINAL_EXPERIMENT_PRECHECK.md` §1) -- underpowered and multiple-
+comparison-prone for a confirmatory test. Collapsing to two, pre-specified, roughly
+interpretable levels per dimension (cold vs. any prior history; fully complete vs. any
+missing core field; funnel entry vs. meaningfully progressed) gives each primary
+comparison a much larger, more balanced n while still answering RQ5's actual question.
+
+**How to apply**: this decision is recorded before `scripts/11_evaluate.py` or
+`scripts/12_run_statistics.py` is ever run against `--which final` results, and before
+any `--allow-paid-api` request against the final sample. When those scripts are
+extended for the final run's RQ5 analysis, the primary subgroup columns must be:
+
+```python
+history_group = "cold" if n_prior_interactions == 0 else "non_cold"
+completeness_group = "complete" if profile_completeness == 1.0 else "incomplete"
+stage_group = "shallow" if stage_depth <= 2 else "advanced"
+```
+
+computed alongside (never replacing) the existing `cold_start_group` / `stage_depth` /
+`stage_bin` columns already present in `sample_{which}.parquet`. Any table or figure
+reporting a primary RQ5 finding must use `history_group` / `completeness_group` /
+`stage_group`; a finer-grained breakdown may still be shown, but only labeled as
+descriptive/exploratory, never as the confirmatory comparison.
+
