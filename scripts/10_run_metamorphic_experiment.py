@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Run every metamorphic condition (all invariance MRs + monotonicity) against one LLM
+model (Phase 15-18 execution). Mirrors scripts/08_run_source_condition.py's safety
+contract exactly: cost estimate printed before sending, --dry-run,
+--max-requests/--max-cost-usd caps, and per-request resumability.
+
+Usage:
+    python scripts/10_run_metamorphic_experiment.py --which pilot --model gpt56_luna --dry-run
+    python scripts/10_run_metamorphic_experiment.py --which pilot --model dummy
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from jth_mr.llm.registry import resolve_model  # noqa: E402
+from jth_mr.llm.schemas import RankingRequest  # noqa: E402
+from jth_mr.utils.config import find_project_root, load_config  # noqa: E402
+from jth_mr.utils.logging import get_logger  # noqa: E402
+from jth_mr.utils.manifests import ManifestWriter, new_run_id  # noqa: E402
+from jth_mr.utils.token_estimate import estimate_output_tokens_for_ranking, estimate_tokens  # noqa: E402
+
+logger = get_logger("scripts.10_run_metamorphic_experiment")
+
+
+def load_mr_prompts(prompts_dir: Path) -> list[dict]:
+    items = []
+    for f in sorted(prompts_dir.glob("*.json")):
+        if "__source__source" in f.name:
+            continue
+        with f.open(encoding="utf-8") as fh:
+            items.append(json.load(fh))
+    return items
+
+
+def request_key(model_key: str, strategy: str, query_id: str, condition: str, variant: str, replicate: int = 1) -> str:
+    return f"{model_key}__{strategy}__{query_id}__{condition}__{variant}__rep{replicate}"
+
+
+def already_done(raw_responses_dir: Path, key: str) -> bool:
+    path = raw_responses_dir / f"{key}.json"
+    if not path.exists():
+        return False
+    try:
+        with path.open(encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data.get("status") == "ok"
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--which", choices=["pilot", "final"], required=True)
+    parser.add_argument("--model", required=True)
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--max-requests", type=int, default=None)
+    parser.add_argument("--max-cost-usd", type=float, default=None)
+    args = parser.parse_args()
+
+    root = find_project_root()
+    paths_cfg = load_config("paths", root)
+    exp_cfg = load_config("experiment", root)
+    models_cfg = load_config("models", root)
+
+    model_config, provider = resolve_model(models_cfg, args.model)
+    strategy = exp_cfg["reranking_strategy"]
+
+    prompts_dir = root / paths_cfg["prompts_dir"] / args.which
+    prompts = load_mr_prompts(prompts_dir)
+    if not prompts:
+        logger.error("No metamorphic prompts found under %s. Run scripts/07_generate_prompts.py first.", prompts_dir)
+        sys.exit(1)
+
+    raw_responses_dir = root / paths_cfg["raw_responses_dir"]
+    raw_responses_dir.mkdir(parents=True, exist_ok=True)
+    rankings_dir = root / paths_cfg["rankings_dir"]
+    rankings_dir.mkdir(parents=True, exist_ok=True)
+
+    plan = []
+    for p in prompts:
+        key = request_key(args.model, strategy, p["query_id"], p["mr_name"], p["variant"])
+        if already_done(raw_responses_dir, key):
+            continue
+        plan.append((key, p))
+
+    n_requests = len(plan)
+    est_input = sum(estimate_tokens(p["ranking_request"]["rendered_prompt"]) for _, p in plan)
+    est_output = sum(estimate_output_tokens_for_ranking(len(p["ranking_request"]["expected_tags"])) for _, p in plan)
+    pricing = model_config.pricing_usd_per_million_tokens
+    est_cost = None
+    if pricing.get("input") is not None and pricing.get("output") is not None:
+        est_cost = est_input / 1e6 * pricing["input"] + est_output / 1e6 * pricing["output"]
+
+    logger.info("=" * 70)
+    logger.info("COST ESTIMATE for model='%s' sample='%s' strategy='%s' (metamorphic conditions)",
+                args.model, args.which, strategy)
+    logger.info("  Total MR prompts:            %d", len(prompts))
+    logger.info("  Requests already completed:  %d", len(prompts) - n_requests)
+    logger.info("  Requests to send now:        %d", n_requests)
+    logger.info("  Estimated input tokens:      %d", est_input)
+    logger.info("  Estimated output tokens:     %d", est_output)
+    logger.info("  Estimated cost (USD):        %s", f"{est_cost:.4f}" if est_cost is not None else "UNKNOWN")
+    logger.info("=" * 70)
+
+    if n_requests == 0:
+        logger.info("Nothing to do -- all requests already completed.")
+        return
+    if args.dry_run:
+        logger.info("--dry-run: stopping before sending any request.")
+        return
+    if args.max_requests is not None and n_requests > args.max_requests:
+        logger.error("Planned %d requests exceeds --max-requests=%d. Aborting.", n_requests, args.max_requests)
+        sys.exit(1)
+    if args.max_cost_usd is not None and est_cost is not None and est_cost > args.max_cost_usd:
+        logger.error("Estimated cost $%.4f exceeds --max-cost-usd=%.4f. Aborting.", est_cost, args.max_cost_usd)
+        sys.exit(1)
+    if args.max_cost_usd is not None and est_cost is None:
+        logger.error("Cannot verify --max-cost-usd cap: pricing not set for '%s'.", args.model)
+        sys.exit(1)
+
+    run_id = new_run_id("metamorphic")
+    mw = ManifestWriter(run_id, "run_metamorphic_experiment", root / paths_cfg["manifests_dir"], root, root / paths_cfg["vendor_jth_dir"])
+    mw.mark_start()
+    mw.update({"model_key": args.model, "model_id": model_config.model_id, "provider": model_config.provider,
+               "which": args.which, "strategy": strategy, "n_requests_planned": n_requests,
+               "estimated_input_tokens": est_input, "estimated_output_tokens": est_output,
+               "estimated_cost_usd": est_cost})
+
+    max_workers = exp_cfg["api_safety"]["max_concurrency"]
+    running_cost = 0.0
+    n_ok, n_invalid, n_error = 0, 0, 0
+
+    def _execute(item):
+        key, p = item
+        req_dict = dict(p["ranking_request"])
+        req_dict["request_id"] = key
+        ranking_request = RankingRequest(**req_dict)
+        response = provider.rank(ranking_request, model_config)
+        return key, p, response
+
+    start_time = time.monotonic()
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        futures = [executor.submit(_execute, item) for item in plan]
+        for i, fut in enumerate(as_completed(futures), start=1):
+            key, p, response = fut.result()
+
+            with (raw_responses_dir / f"{key}.json").open("w", encoding="utf-8") as fh:
+                json.dump(response.model_dump(), fh, indent=2, default=str)
+
+            tag_to_job_id = p["tag_to_job_id"]
+            ranked_job_ids = [tag_to_job_id[t] for t in response.ranking] if response.status == "ok" else []
+            with (rankings_dir / f"{key}.json").open("w", encoding="utf-8") as fh:
+                json.dump({
+                    "request_id": key, "query_id": p["query_id"], "model_key": args.model,
+                    "strategy": strategy, "condition": p["mr_name"], "variant": p["variant"],
+                    "replicate": 1, "ranked_job_ids": ranked_job_ids, "status": response.status,
+                    "extra": p.get("extra", {}),
+                }, fh, indent=2)
+
+            if response.status == "ok":
+                n_ok += 1
+            elif response.status == "invalid_ranking":
+                n_invalid += 1
+            else:
+                n_error += 1
+            if response.estimated_cost_usd:
+                running_cost += response.estimated_cost_usd
+
+            if i % 20 == 0 or i == n_requests:
+                logger.info("Progress: %d/%d (ok=%d invalid=%d error=%d, running cost=$%.4f)",
+                            i, n_requests, n_ok, n_invalid, n_error, running_cost)
+
+            if args.max_cost_usd is not None and running_cost > args.max_cost_usd:
+                logger.error("Running cost $%.4f exceeded --max-cost-usd=%.4f mid-run. Stopping.",
+                             running_cost, args.max_cost_usd)
+                break
+
+    elapsed = time.monotonic() - start_time
+    mw.update({"n_ok": n_ok, "n_invalid": n_invalid, "n_error": n_error, "actual_cost_usd": running_cost,
+               "elapsed_seconds": elapsed})
+    mw.mark_end()
+    manifest_path = mw.write()
+    logger.info("Done in %.1fs. ok=%d invalid=%d error=%d actual_cost=$%.4f", elapsed, n_ok, n_invalid, n_error, running_cost)
+    logger.info("Manifest written to %s", manifest_path)
+
+
+if __name__ == "__main__":
+    main()

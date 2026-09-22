@@ -1,0 +1,55 @@
+# --- Secrets ---
+.env
+*.key
+credentials.json
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+.Python
+build/
+dist/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# --- Virtual environments ---
+.venv/
+venv/
+env/
+
+# --- uv ---
+# uv.lock IS tracked (reproducibility) — do not ignore it.
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- Data (never commit raw/interim/processed data or vendor clones) ---
+data/raw/*
+data/interim/*
+data/processed/*
+vendor/JTH/
+!data/raw/.gitkeep
+!data/interim/.gitkeep
+!data/processed/.gitkeep
+
+# --- Generated experiment outputs (all of it, incl. tables/figures/manifests) ---
+# Nothing under artifacts/ is committed until there are real, authorized experiment
+# results worth version-controlling -- this avoids ever confusing a DummyProvider
+# pipeline smoke-test artifact with a real finding. Revisit once the pilot/final runs
+# against a real model are authorized and complete: at that point, promote the specific
+# final tables/figures (not manifests/raw_responses/rankings/prompts) to tracked paths.
+artifacts/*/*
+!artifacts/*/.gitkeep
+
+# --- OS / editor ---
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# --- Notebooks scratch outputs ---
+notebooks/*.html

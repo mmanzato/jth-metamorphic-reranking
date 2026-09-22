@@ -1,0 +1,108 @@
+# Master experiment configuration. Every stochastic operation and every parameter
+# that affects results must be represented here (see docs/METHODOLOGICAL_DECISIONS.md).
+# Nothing in src/ or scripts/ should hardcode a value that belongs in this file.
+
+random_seed: 42
+
+# --- Task definition (Phase 7) ---
+task_direction: candidate_to_job  # only direction implemented in the primary study
+
+cold_start_thresholds:
+  cold: 0          # prior_interactions == 0
+  low_history_max: 2  # 1-2 prior interactions -> low-history; >=3 -> warm
+
+profile_completeness_fields:
+  - skills
+  - expertise_area
+  - job_category
+  - contract_type
+
+candidate_profile_fields:  # allow-list sent to any LLM provider (D1)
+  - skills
+  - expertise_area
+  - job_category
+  - contract_type
+
+job_profile_fields:  # allow-list sent to any LLM provider (D1)
+  - skills
+  - expertise_area
+  - job_category
+  - contract_type
+
+# --- Temporal split (Phase 6) ---
+split:
+  official_sanity_check_train_fraction: 0.80  # reproduces binary_splitter.py default
+  train_fraction: 0.70
+  validation_fraction: 0.10
+  test_fraction: 0.20
+
+# --- First-stage retriever (Phase 8-9) ---
+retriever:
+  primary: logistic_regression
+  feature_set: human_only  # D7: no llm_* columns in the primary retriever
+  negative_ratio: 5        # tuned on validation only; see D5 for temporal-safety rule
+  candidate_pool_size: 20
+  include_temporal_recency_feature: true
+  max_job_age_days: null   # optional sensitivity filter (Phase 25), disabled by default
+  secondary: jaccard_recency  # sensitivity analysis only (Phase 26), not primary
+
+# --- Sampling (Phase 10) ---
+sampling:
+  pilot_n_queries: 30
+  final_n_queries: 500
+  stratify_by:
+    - cold_start_group
+    - profile_completeness_bin
+    - stage_depth_bin
+
+# --- Metamorphic relations (Phase 15-16) ---
+metamorphic:
+  job_order_variants: 3          # independent seeds for MR_JOB_ORDER
+  job_order_seeds: [101, 202, 303]
+  enabled_relations:
+    - MR_JOB_ORDER
+    - MR_CANDIDATE_SKILL_ORDER
+    - MR_CANDIDATE_FIELD_ORDER
+    - MR_JOB_FIELD_ORDER
+    - MR_SERIALIZATION
+    - MR_INSTRUCTION_PARAPHRASE
+  secondary_relations:  # optional, analyzed separately (Phase 15 "optional secondary MR")
+    - MR_MISSING_REPRESENTATION
+  monotonicity_enabled: true   # separate family (Phase 16), never mixed with invariance
+
+# --- Repeat control (Phase 17) ---
+repeat_control:
+  pilot_queries: 30
+  pilot_replicates: 3
+  final_queries: 100
+  final_replicates: 3
+
+# --- Effectiveness metrics (Phase 19) ---
+effectiveness_ks: [1, 5, 10]
+
+# --- Robustness metrics (Phase 20) ---
+robustness:
+  rbo_p: 0.9
+  jaccard_ks: [5, 10]
+  target_dropout_ks: [5, 10]
+
+# --- Statistics (Phase 22) ---
+statistics:
+  bootstrap_samples: 10000
+  bootstrap_ci: 0.95
+  fdr_alpha: 0.05
+
+# --- Reranking strategy (Phase 27) ---
+reranking_strategy: listwise   # only strategy implemented initially; pointwise/pairwise are future work
+
+# --- API safety / cost control (Phase 13) ---
+api_safety:
+  max_concurrency: 4
+  max_retries: 5
+  max_requests_per_run: null     # must be set explicitly via CLI --max-requests before a paid run
+  max_cost_usd_per_run: null     # must be set explicitly via CLI --max-cost-usd before a paid run
+  request_timeout_seconds: 60
+
+# --- Data-age sensitivity (Phase 25) ---
+sensitivity:
+  job_age_filters_days: [365, 730]  # off by default; enabled only for explicit sensitivity runs

@@ -1,0 +1,96 @@
+# Registry of LLM models available to the experiment runner. Adding a model requires
+# (1) a provider implementation if the provider is new, (2) one entry here, and
+# (3) nothing else — the experiment/metamorphic/metrics code must not change
+# (see docs/METHODOLOGICAL_DECISIONS.md D-series and Phase 28 of the design brief).
+#
+# Pricing is configuration, not code, because API prices change over time.
+# Prices are USD per 1,000,000 tokens. Fill in/verify before any paid run;
+# scripts/08_run_source_condition.py --dry-run refuses to estimate cost for a model
+# whose pricing block is null.
+
+models:
+  gpt56_luna:
+    provider: openai
+    model_id: gpt-5.6-luna
+    enabled: true
+    reasoning_effort: none       # D10: ranking behavior, not chain-of-thought reasoning
+    temperature: null            # D10: set only if the provider confirms support at call time
+    max_output_tokens: 2048
+    use_structured_outputs: true
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: null                # fill in from current OpenAI pricing before a paid run
+      cached_input: null
+      output: null
+
+  dummy:
+    provider: dummy
+    model_id: dummy-deterministic-v1
+    enabled: true                # always available for tests, never used for real results
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: true
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+
+  # --- Future models (disabled; extension points only, per Phase 28) ---
+
+  gemma_local:
+    provider: mlx
+    model_id: TBD
+    enabled: false
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: true
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+
+  qwen_local:
+    provider: mlx
+    model_id: TBD
+    enabled: false
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: true
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+
+  gpt_oss_local:
+    provider: ollama
+    model_id: TBD
+    enabled: false
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: true
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+
+  claude_final:
+    provider: anthropic
+    model_id: TBD
+    enabled: false
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: true
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: null
+      cached_input: null
+      output: null

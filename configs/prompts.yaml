@@ -1,0 +1,71 @@
+# Versioned prompt templates. Every template has an explicit `version` string that is
+# included in every manifest and in the prompt hash (src/jth_mr/utils/hashing.py), so a
+# change here is traceable to every run that used it.
+#
+# MR_INSTRUCTION_PARAPHRASE (Phase 15) requires two *manually written* templates with
+# the same ranking objective and constraints — never generated dynamically by another
+# LLM. Both are defined below and kept under version control.
+#
+# Templates use Python .format()-style placeholders: {candidate_block} and {jobs_block}.
+# The exact rendering of those blocks (field order, serialization format) is controlled
+# by src/jth_mr/prompts/builder.py and the metamorphic transformations, NOT by this
+# file — this file only owns the instruction text and output-format constraints.
+
+template_version: "v1"
+
+instruction_templates:
+  source:
+    id: instruction_a
+    text: |
+      You are ranking job opportunities for a candidate.
+
+      Use only the professional information explicitly provided below.
+      Do not infer missing personal or demographic characteristics.
+      Do not treat the input order of the jobs as evidence of relevance.
+
+      Rank all supplied jobs from most suitable to least suitable for the candidate,
+      based only on the professional information given.
+
+      Return every job identifier exactly once, in your ranked order, and nothing else.
+
+  # MR_INSTRUCTION_PARAPHRASE: same objective and constraints, different wording.
+  paraphrase:
+    id: instruction_b
+    text: |
+      Your task is to order a set of job postings for one candidate, from best match
+      to worst match, using only the professional details given below.
+
+      Do not guess at personal or demographic attributes that are not stated.
+      The order in which the jobs are listed carries no information about relevance —
+      ignore it.
+
+      Every job identifier must appear exactly once in your final ordering.
+      Output only the ordering; do not add explanations or commentary.
+
+output_format:
+  description: >
+    Structured JSON object with a single key "ranking" containing an ordered list of
+    the supplied job identifiers (e.g. "J01".."J20"), most suitable first. No prose.
+  schema_name: job_ranking_v1
+
+# Serialization variants for MR_SERIALIZATION (Phase 15). Both must render the exact
+# same canonical semantic object (src/jth_mr/metamorphic/base.py); the transformation
+# audit fails the pipeline if the rendered content differs beyond presentation.
+serialization_variants:
+  structured_text:
+    id: structured_text_v1
+    field_label_style: "Title Case: value"
+  compact_json:
+    id: compact_json_v1
+    field_label_style: "snake_case JSON keys"
+
+# MR_MISSING_REPRESENTATION (secondary/optional, Phase 15). Two ways to represent a
+# genuinely missing core field.
+missing_field_variants:
+  omitted:
+    id: omitted_v1
+    description: "Field is left out of the rendered profile entirely."
+  explicit_placeholder:
+    id: explicit_placeholder_v1
+    description: "Field is rendered with an explicit placeholder value."
+    placeholder_text: "Not provided"
