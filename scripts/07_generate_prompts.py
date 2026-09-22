@@ -194,7 +194,8 @@ def main() -> None:
             else:
                 audit_result = audit_monotonicity(request, case)
                 audit_rows.append({"query_id": query_id, "mr_name": "MR_MONOTONICITY", "variant": "v1",
-                                    "passed": audit_result.passed, "details": json.dumps(audit_result.details, default=str)})
+                                    "passed": audit_result.passed, "status": audit_result.status,
+                                    "details": json.dumps(audit_result.details, default=str)})
                 try:
                     run_audit_or_raise(audit_result)
                     mono_spec = PresentationSpec(condition="MR_MONOTONICITY", variant="v1", job_order=base_spec.job_order)
