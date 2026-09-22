@@ -44,11 +44,22 @@ def _is_retryable(exc: BaseException) -> bool:
 
 
 class OpenAIProvider(LLMProvider):
+    """The API key is only required at the first actual `rank()` call, not at
+    construction time -- this lets `--dry-run` cost-estimate flows (which build a
+    provider instance just to reach the estimate) work without any credentials
+    configured yet.
+    """
+
     def __init__(self):
-        api_key = os.environ.get("OPENAI_API_KEY")
-        if not api_key:
-            raise RuntimeError("OPENAI_API_KEY is not set. Copy .env.example to .env and fill it in.")
-        self._client = OpenAI(api_key=api_key)
+        self._client: OpenAI | None = None
+
+    def _get_client(self) -> OpenAI:
+        if self._client is None:
+            api_key = os.environ.get("OPENAI_API_KEY")
+            if not api_key:
+                raise RuntimeError("OPENAI_API_KEY is not set. Copy .env.example to .env and fill it in.")
+            self._client = OpenAI(api_key=api_key)
+        return self._client
 
     def rank(self, request: RankingRequest, model_config: ModelConfig) -> RankingResponse:
         retry_count = 0
@@ -84,7 +95,7 @@ class OpenAIProvider(LLMProvider):
                 kwargs["temperature"] = model_config.temperature
 
             accepted_params = {k: v for k, v in kwargs.items() if k not in ("input",)}
-            return self._client.responses.create(**kwargs)
+            return self._get_client().responses.create(**kwargs)
 
         start = time.monotonic()
         try:

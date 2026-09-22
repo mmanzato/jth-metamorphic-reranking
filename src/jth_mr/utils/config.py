@@ -12,15 +12,24 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from dotenv import load_dotenv
+
+_dotenv_loaded = False
 
 
 def find_project_root(start: Path | None = None) -> Path:
     """Walk upward from `start` (default: this file) until a directory containing
-    `pyproject.toml` is found.
+    `pyproject.toml` is found. Also loads `.env` (if present) from that root the first
+    time this is called in a process, so `OPENAI_API_KEY` etc. are available via
+    `os.environ` without every script having to remember to call `load_dotenv()`.
     """
+    global _dotenv_loaded
     current = (start or Path(__file__)).resolve()
     for candidate in [current, *current.parents]:
         if (candidate / "pyproject.toml").exists():
+            if not _dotenv_loaded:
+                load_dotenv(candidate / ".env")
+                _dotenv_loaded = True
             return candidate
     raise RuntimeError("Could not locate project root (no pyproject.toml found above).")
 

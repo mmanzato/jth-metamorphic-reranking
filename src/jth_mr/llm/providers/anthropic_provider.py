@@ -29,11 +29,20 @@ _SCHEMA_INSTRUCTIONS = (
 
 
 class AnthropicProvider(LLMProvider):
+    """The API key is only required at the first actual `rank()` call, not at
+    construction time -- see OpenAIProvider for the same pattern and rationale.
+    """
+
     def __init__(self):
-        api_key = os.environ.get("ANTHROPIC_API_KEY")
-        if not api_key:
-            raise RuntimeError("ANTHROPIC_API_KEY is not set. Copy .env.example to .env and fill it in.")
-        self._client = Anthropic(api_key=api_key)
+        self._client: Anthropic | None = None
+
+    def _get_client(self) -> Anthropic:
+        if self._client is None:
+            api_key = os.environ.get("ANTHROPIC_API_KEY")
+            if not api_key:
+                raise RuntimeError("ANTHROPIC_API_KEY is not set. Copy .env.example to .env and fill it in.")
+            self._client = Anthropic(api_key=api_key)
+        return self._client
 
     def rank(self, request: RankingRequest, model_config: ModelConfig) -> RankingResponse:
         start = time.monotonic()
@@ -49,7 +58,7 @@ class AnthropicProvider(LLMProvider):
             accepted_params["temperature"] = model_config.temperature
 
         try:
-            resp = self._client.messages.create(**kwargs)
+            resp = self._get_client().messages.create(**kwargs)
         except Exception as exc:  # noqa: BLE001
             latency = time.monotonic() - start
             logger.error("Anthropic request failed for %s: %s", request.request_id, exc)

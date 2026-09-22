@@ -18,10 +18,15 @@ models:
     max_output_tokens: 2048
     use_structured_outputs: true
     disable_server_side_storage: true
+    # Verified 2026-09-22 via web search cross-checked across two independent pricing
+    # aggregators (requesty.ai, layer3labs.io) citing OpenAI's 2026-07-30 Luna price
+    # cut. RE-VERIFY against your own OpenAI billing/pricing page before a real paid
+    # run -- prices change and this project never re-fetches pricing automatically
+    # (Phase 13's "store pricing in configuration, not scattered in code").
     pricing_usd_per_million_tokens:
-      input: null                # fill in from current OpenAI pricing before a paid run
-      cached_input: null
-      output: null
+      input: 0.20
+      cached_input: 0.02
+      output: 1.20
 
   dummy:
     provider: dummy
