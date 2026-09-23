@@ -32,6 +32,9 @@ dev = [
 anthropic = [
     "anthropic>=0.30",
 ]
+mlx = [
+    "mlx-lm>=0.19",
+]
 
 [build-system]
 requires = ["hatchling"]

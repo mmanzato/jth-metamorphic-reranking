@@ -72,6 +72,34 @@ models:
       cached_input: 0.0
       output: 0.0
 
+  # First real local-model integration (2026-09-23, D26/D27). Generation parameters
+  # (temperature/top_p/top_k/min_p, enable_thinking=False) are the model's own
+  # documented non-thinking-mode recommendation, hardcoded in
+  # src/jth_mr/llm/providers/mlx_provider.py -- NOT read from this config block --
+  # see D26 for why they are treated as a fixed property of the model, not a free
+  # per-run knob. `temperature`/`reasoning_effort` below are therefore unused by this
+  # provider and kept only for schema consistency with every other models.yaml entry.
+  qwen3_14b_mlx_4bit:
+    provider: mlx
+    model_id: mlx-community/Qwen3-14B-4bit
+    base_model: Qwen/Qwen3-14B
+    # Hugging Face snapshot commit hash actually downloaded and used, recorded for
+    # provenance (D-series manifest requirement) -- verified via
+    # huggingface_hub.snapshot_download() on 2026-09-23.
+    hf_revision: a4d9b2df59d2c150bef02fcbe0d91046b7ca33a4
+    quantization: 4-bit
+    local: true
+    enabled: true
+    reasoning_effort: none  # unused by MLXProvider; see D26 (enable_thinking=False is the analog, hardcoded)
+    temperature: null       # unused by MLXProvider; see D26 (temp=0.7 is hardcoded per Qwen3's own docs)
+    max_output_tokens: 2048
+    use_structured_outputs: false  # no native structured-output enforcement locally; strict local parsing instead (D26)
+    disable_server_side_storage: true  # not applicable to local inference; kept for schema consistency
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+
   gpt_oss_local:
     provider: ollama
     model_id: TBD

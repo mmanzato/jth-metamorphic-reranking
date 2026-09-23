@@ -67,6 +67,9 @@ def main() -> None:
                               "08_run_source_condition.py --allow-paid-api (D22).")
     parser.add_argument("--max-requests", type=int, default=None)
     parser.add_argument("--max-cost-usd", type=float, default=None)
+    parser.add_argument("--limit-queries", type=int, default=None,
+                         help="Smoke-test knob: only process the first N query_ids "
+                              "(deterministic, sorted) instead of the whole sample.")
     args = parser.parse_args()
 
     root = find_project_root()
@@ -82,6 +85,12 @@ def main() -> None:
     if not prompts:
         logger.error("No metamorphic prompts found under %s. Run scripts/07_generate_prompts.py first.", prompts_dir)
         sys.exit(1)
+
+    if args.limit_queries is not None:
+        keep_ids = set(sorted(set(p["query_id"] for p in prompts))[:args.limit_queries])
+        prompts = [p for p in prompts if p["query_id"] in keep_ids]
+        logger.info("--limit-queries=%d: restricted to %d queries: %s",
+                    args.limit_queries, len(keep_ids), sorted(keep_ids))
 
     raw_responses_dir = root / paths_cfg["raw_responses_dir"]
     raw_responses_dir.mkdir(parents=True, exist_ok=True)

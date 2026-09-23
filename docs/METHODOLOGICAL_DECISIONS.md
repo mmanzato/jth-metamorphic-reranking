@@ -705,3 +705,105 @@ query-level rows feed the repeat-control side of the comparison).
 n=100 primary values going forward; the n=123 figures remain valid as the sensitivity
 check referenced above.
 
+---
+
+# First local model: Qwen3-14B-4bit (MLX) (2026-09-23)
+
+The GPT-5.6 Luna experiment (pilot + final, D1-D25) is frozen and closed as of this
+section. Nothing in D1-D25 is changed by what follows. This section documents the
+Qwen3-14B integration BEFORE any Qwen experimental result (smoke test, pilot, or
+final) has been observed, per this project's standing principle of pre-registering
+configuration ahead of results.
+
+## D26 — Qwen3-14B-4bit (MLX) decoding configuration
+
+**Decision**: `gpt-5.6-luna`'s generation parameters are NOT reused for Qwen3. Qwen3
+runs with its own officially-documented non-thinking-mode sampling configuration:
+
+| Parameter | Value | Source |
+|---|---|---|
+| `enable_thinking` | `False` (via chat-template kwarg, not `/no_think` prompt text) | Official Qwen3 usage guidance |
+| `temperature` | 0.7 | Official Qwen3 non-thinking-mode recommendation (Hugging Face model card, `Qwen/Qwen3-14B`) |
+| `top_p` | 0.8 | same |
+| `top_k` | 20 | same |
+| `min_p` | 0.0 | same |
+| `presence_penalty` | not set (0) | Official guidance frames this as an optional repetition-control knob (0-2), not part of the core non-thinking recipe; left at the library default to avoid introducing an unrequested, undocumented-for-this-task degree of freedom. Not raised even though it is available conceptually, because `mlx_lm.sample_utils.make_sampler` (installed v0.31.3) does not accept it -- only `temp`, `top_p`, `min_p`, `top_k`, and XTC controls are parameters of the sampler itself (presence/frequency/repetition penalties are separate `logits_processors` in this library, not part of `make_sampler`). |
+| `max_tokens` | 2048 (matches `configs/models.yaml`'s existing per-model `max_output_tokens` convention, ample for a 20-tag JSON ranking) | project convention |
+
+**Verification against the installed runtime**: `mlx-lm==0.31.3`'s
+`mlx_lm.sample_utils.make_sampler(temp, top_p, min_p, min_tokens_to_keep, top_k, ...)`
+supports all four officially-recommended parameters natively -- **no discrepancy to
+document**; every official value is used exactly as recommended, none substituted or
+approximated.
+
+**Why**: this follows the same principle already applied to `gpt-5.6-luna` (D10: use
+the model/provider's own documented configuration, do not guess): use Qwen3's own
+documented non-thinking-mode recipe, then let the exact-repeat control (D14/D17)
+measure whatever intrinsic stochasticity that configuration actually produces for this
+task -- rather than either copying GPT-5.6 Luna's settings (a different model, on a
+different provider, with `reasoning_effort=none` -- not a comparable concept to
+`enable_thinking=False`) or hand-picking new values not grounded in the model's own
+documentation.
+
+**`enable_thinking=False` is applied via the chat template, not `/no_think` prompt
+text**: `mlx_lm.tokenizer_utils.TokenizerWrapper.apply_chat_template(...,
+enable_thinking=False)` forwards this flag directly into the model's own Jinja chat
+template (confirmed by reading the installed library's source: the wrapper defaults
+`enable_thinking` from `tokenizer.has_thinking` when the caller does not pass it, and
+forwards whatever value the caller does pass straight to the template). This means the
+experimental prompt text itself (`RankingRequest.rendered_prompt`, i.e.
+`CanonicalRequest` + `PresentationSpec` rendered by `prompts/builder.py`) is **byte-
+identical to what GPT-5.6 Luna received** -- no `/no_think` marker or any other
+Qwen-specific text is injected into it. Verified empirically: feeding a real frozen
+final-sample SOURCE prompt (`q_10036`) through this path produced no `<think>...</think>`
+content and a directly-parseable `{"ranking": [...]}` JSON object with no schema-
+reminder suffix appended to the prompt.
+
+**How to apply**: `src/jth_mr/llm/providers/mlx_provider.py`. The four sampler values
+and `enable_thinking=False` are hardcoded as this model's documented defaults (not
+read from `configs/models.yaml`, since they are a documented property of the model's
+own recommended usage, not a free experimental parameter -- same status as
+`gpt56_luna`'s `reasoning_effort: none` being a fixed row in `configs/models.yaml`
+rather than a CLI flag).
+
+## D27 — Deterministic per-request seed schedule for local generation
+
+**Decision**: every MLX generation call is preceded by `mx.random.seed(seed)` with a
+seed deterministically derived from `(model_key, query_id, condition, variant,
+replicate)` via the project's existing `derive_seed()` utility
+(`src/jth_mr/utils/seeds.py`, already used for MR_JOB_ORDER's seed schedule and other
+per-condition seeding, D-series) -- e.g.
+`derive_seed(base_seed, model_key, query_id, condition, variant, str(replicate))`.
+**Different exact-repeat replicates of the same query receive different seeds** (never
+the same seed reused across replicate=1,2,3), and the exact seed used for a given
+response is recorded in that response's raw JSON
+(`RankingResponse` gains no new field for this -- the seed is recorded via
+`accepted_api_params["mlx_seed"]`, the same field the OpenAI provider already uses to
+record which parameters were actually applied to a request).
+
+**Why**: using one identical seed for every exact-repeat replicate would make
+"replicate 2" and "replicate 3" perfectly reproduce "replicate 1" by construction
+(MLX's sampler is otherwise deterministic given a fixed seed and fixed logits),
+artificially forcing RBO=1.0 for every repeat pair and making the exact-repeat control
+measure nothing -- exactly the failure mode this decision exists to prevent. Seeding
+by `(model_key, query_id, condition, variant, replicate)` and never by model output
+keeps the schedule reproducible (any run can recompute the exact seed used for any
+past response) while still letting each replicate sample independently, which is what
+"exact-repeat control measures intrinsic generation stochasticity" requires.
+
+**How to apply**: `src/jth_mr/llm/providers/mlx_provider.py::MLXProvider.rank()`.
+Unit-tested for determinism (same inputs -> same derived seed) and for replicate
+independence (different `replicate` -> different seed) in
+`tests/test_mlx_provider.py`.
+
+**Implementation addendum (thread safety)**: `scripts/08`/`scripts/10` submit requests
+to a `ThreadPoolExecutor` sized for network-bound remote providers
+(`api_safety.max_concurrency`). Concurrent Python threads calling generation on the
+same shared MLX model instance is not a verified-safe usage pattern for `mlx-lm`, and
+local single-GPU inference gets no real throughput benefit from it anyway.
+`MLXProvider` therefore serializes its seed-set + generate section under an internal
+lock (`self._generation_lock`) so concurrent requests queue safely rather than racing
+on `mx.random.seed()` -- without this, two threads could interleave their seed-set
+calls and silently break the per-request determinism this decision exists to
+guarantee.
+
