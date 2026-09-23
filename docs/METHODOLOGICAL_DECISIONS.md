@@ -666,3 +666,42 @@ reporting a primary RQ5 finding must use `history_group` / `completeness_group` 
 `stage_group`; a finer-grained breakdown may still be shown, but only labeled as
 descriptive/exploratory, never as the confirmatory comparison.
 
+---
+
+## D25 — Exact-repeat-control primary analysis is the pre-specified 100-query subset, not the larger incidentally-available set
+
+**Decision**: for the final (n=500) experiment, the PRIMARY exact-repeat-control
+analysis (and every MR-vs-repeat-control paired comparison built on it) uses exactly
+the `repeat_control.final_queries = 100` queries pre-specified by
+`configs/experiment.yaml` and selected deterministically by
+`determine_repeat_control_queries()` (seed 42). The 23 additional queries that also
+happen to have complete 3-replicate repeat data available -- because they overlap
+between the pilot and final samples and the pilot's own repeat-control design covered
+all 30 pilot queries -- are kept as a clearly labeled SENSITIVITY analysis (n=123),
+never as the primary inferential input.
+
+**Why**: `FINAL_GPT56_LUNA_REPORT.md`'s first draft used whatever query-level
+repeat-control rows happened to be available in the cache (123) as if that were the
+design's own n. That is not wrong data -- the 23 extra queries are genuine, validly
+collected repeat measurements -- but it is not what the experiment's own pre-specified
+design promised (n=100), and using an incidentally-larger, non-pre-registered set as
+the "primary" analysis blurs the line between a planned confirmatory comparison and an
+opportunistic one, even though in this case the two happen to agree closely. Restricting
+the primary analysis to exactly the pre-specified set is the more defensible default;
+the larger set remains useful and is kept, but demoted to sensitivity status.
+
+**Result of recomputing**: primary (n=100) mean RBO = 0.9340 (vs. sensitivity n=123:
+0.9311 -- a 0.003 difference). Re-running every MR-vs-repeat-control paired comparison
+against the n=100 primary set: **no MR changed its FDR-rejected/not-rejected decision**
+relative to the n=123 sensitivity analysis (`MR_CANDIDATE_SKILL_ORDER` remains the sole
+non-significant relation in both; the other 6 remain significant in both). See
+`artifacts/tables/final_gpt56_luna_repeat100_vs_repeat123_decision_comparison.csv`.
+
+**How to apply**: `scripts/19_repeat_control_100_primary.py` (new; does not modify any
+metric, MR, or statistics function -- reuses `bootstrap_mean_ci`,
+`paired_permutation_test`, `benjamini_hochberg` unchanged, only restricts which
+query-level rows feed the repeat-control side of the comparison).
+`FINAL_GPT56_LUNA_REPORT.md` §4/§10's repeat-control numbers should be read as the
+n=100 primary values going forward; the n=123 figures remain valid as the sensitivity
+check referenced above.
+
