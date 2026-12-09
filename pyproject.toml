@@ -35,6 +35,23 @@ anthropic = [
 mlx = [
     "mlx-lm>=0.19",
 ]
+# Separate optional group (Phase 32): mlx-community/gemma-3-12b-it-4bit is a
+# multimodal (vision-language) MLX conversion and can only be loaded through
+# mlx-vlm, not mlx-lm (verified against the actual repo file listing --
+# preprocessor_config.json/processor_config.json are VLM-specific, absent from the
+# Qwen3 mlx-lm conversion). Kept as its own extra so mlx-lm-only installs (Qwen) never
+# pull in the vision stack.
+gemma = [
+    "mlx-vlm>=0.1",
+]
+# Separate optional group for the Gemini 3.8 Flash provider (2026-09-28). Named
+# "gemini_api" rather than "gemini" to avoid any visual confusion with the
+# unrelated "gemma" extra above (local Gemma 3 12B model, a completely different
+# provider). Current official Google Gen AI Python SDK, verified via PyPI at
+# integration time (not the deprecated google-generativeai package).
+gemini_api = [
+    "google-genai>=2.25",
+]
 
 [build-system]
 requires = ["hatchling"]

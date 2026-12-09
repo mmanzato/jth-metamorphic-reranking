@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from jth_mr.llm.registry import resolve_model  # noqa: E402
 from jth_mr.llm.safety import PaidApiNotAuthorizedError, require_paid_api_authorization  # noqa: E402
 from jth_mr.llm.schemas import RankingRequest  # noqa: E402
+from jth_mr.utils.atomic_io import atomic_write_json, is_valid_json_file  # noqa: E402
 from jth_mr.utils.config import find_project_root, load_config  # noqa: E402
 from jth_mr.utils.logging import get_logger  # noqa: E402
 from jth_mr.utils.manifests import ManifestWriter, new_run_id  # noqa: E402
@@ -45,21 +46,38 @@ def request_key(model_key: str, strategy: str, query_id: str, condition: str, va
     return f"{model_key}__{strategy}__{query_id}__{condition}__{variant}__rep{replicate}"
 
 
-def already_done(raw_responses_dir: Path, key: str) -> bool:
+def already_done(raw_responses_dir: Path, key: str, expected_prompt_hash: str) -> bool:
+    """See scripts/08_run_source_condition.py's already_done() docstring (identical
+    logic, byte-for-byte, D42/D-series cache-integrity correction) -- kept as a
+    separate copy rather than imported since these two scripts have never shared
+    code, matching the existing request_key()/estimate_tokens() duplication
+    pattern already present in this file.
+    """
     path = raw_responses_dir / f"{key}.json"
     if not path.exists():
         return False
     try:
         with path.open(encoding="utf-8") as fh:
             data = json.load(fh)
-        return data.get("status") == "ok"
+        # D51: "invalid_ranking" is a final outcome (D46: excluded, never regenerated --
+        # re-sampling until valid would bias stochastic models); only transport
+        # "error" responses are retried on a resumed run.
+        if data.get("status") not in ("ok", "invalid_ranking"):
+            return False
+        if data.get("prompt_hash") != expected_prompt_hash:
+            return False
+        # D51: also require a complete ranking file (crash between the two writes).
+        rankings_dir = raw_responses_dir.parent / raw_responses_dir.name.replace("raw_responses", "rankings", 1)
+        return is_valid_json_file(rankings_dir / f"{key}.json")
     except Exception:  # noqa: BLE001
         return False
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--which", choices=["pilot", "final"], required=True)
+    parser.add_argument("--which", choices=["pilot", "final", "revision", "djinni", "poolsize"], required=True,
+                         help="'revision' (D48): JBCS-revision prompts from scripts/26; responses go to "
+                              "separate raw_responses_revision/ and rankings_revision/ directories.")
     parser.add_argument("--model", required=True)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--allow-paid-api", action="store_true",
@@ -70,6 +88,16 @@ def main() -> None:
     parser.add_argument("--limit-queries", type=int, default=None,
                          help="Smoke-test knob: only process the first N query_ids "
                               "(deterministic, sorted) instead of the whole sample.")
+    parser.add_argument("--only-queries", type=str, default=None,
+                         help="Technical-validation knob (D30): comma-separated explicit query_id "
+                              "list (e.g. 'q_5294') to process instead of the whole sample -- unlike "
+                              "--limit-queries, targets specific IDs rather than the first N sorted.")
+    parser.add_argument("--only-mrs", type=str, default=None,
+                         help="D48 (E3): comma-separated mr_name list to process (e.g. "
+                              "'MR_JOB_ORDER,MR_SERIALIZATION'); default: every MR prompt.")
+    parser.add_argument("--only-queries-file", type=str, default=None,
+                         help="D48: JSON file with a 'query_ids' list (e.g. the PSC subset or the "
+                              "primary repeat-control set) to restrict processing to.")
     args = parser.parse_args()
 
     root = find_project_root()
@@ -91,16 +119,32 @@ def main() -> None:
         prompts = [p for p in prompts if p["query_id"] in keep_ids]
         logger.info("--limit-queries=%d: restricted to %d queries: %s",
                     args.limit_queries, len(keep_ids), sorted(keep_ids))
+    if args.only_queries is not None:
+        keep_ids = {q.strip() for q in args.only_queries.split(",") if q.strip()}
+        prompts = [p for p in prompts if p["query_id"] in keep_ids]
+        logger.info("--only-queries=%s: restricted to %d queries: %s",
+                    args.only_queries, len(prompts), sorted(keep_ids))
 
-    raw_responses_dir = root / paths_cfg["raw_responses_dir"]
+    if args.only_mrs is not None:
+        keep_mrs = {m.strip() for m in args.only_mrs.split(",") if m.strip()}
+        prompts = [p for p in prompts if p["mr_name"] in keep_mrs]
+        logger.info("--only-mrs=%s: restricted to %d prompts.", sorted(keep_mrs), len(prompts))
+    if args.only_queries_file is not None:
+        with open(args.only_queries_file, encoding="utf-8") as fh:
+            keep_ids = set(json.load(fh)["query_ids"])
+        prompts = [p for p in prompts if p["query_id"] in keep_ids]
+        logger.info("--only-queries-file: restricted to %d prompts over %d queries.", len(prompts), len(keep_ids))
+
+    suffix = "" if args.which in ("pilot", "final") else f"_{args.which}"
+    raw_responses_dir = root / (paths_cfg["raw_responses_dir"] + suffix)
     raw_responses_dir.mkdir(parents=True, exist_ok=True)
-    rankings_dir = root / paths_cfg["rankings_dir"]
+    rankings_dir = root / (paths_cfg["rankings_dir"] + suffix)
     rankings_dir.mkdir(parents=True, exist_ok=True)
 
     plan = []
     for p in prompts:
         key = request_key(args.model, strategy, p["query_id"], p["mr_name"], p["variant"])
-        if already_done(raw_responses_dir, key):
+        if already_done(raw_responses_dir, key, p["ranking_request"]["prompt_hash"]):
             continue
         plan.append((key, p))
 
@@ -170,18 +214,16 @@ def main() -> None:
         for i, fut in enumerate(as_completed(futures), start=1):
             key, p, response = fut.result()
 
-            with (raw_responses_dir / f"{key}.json").open("w", encoding="utf-8") as fh:
-                json.dump(response.model_dump(), fh, indent=2, default=str)
-
+            # D51: ranking FIRST, raw response LAST (commit marker), both atomic.
             tag_to_job_id = p["tag_to_job_id"]
             ranked_job_ids = [tag_to_job_id[t] for t in response.ranking] if response.status == "ok" else []
-            with (rankings_dir / f"{key}.json").open("w", encoding="utf-8") as fh:
-                json.dump({
-                    "request_id": key, "query_id": p["query_id"], "model_key": args.model,
-                    "strategy": strategy, "condition": p["mr_name"], "variant": p["variant"],
-                    "replicate": 1, "ranked_job_ids": ranked_job_ids, "status": response.status,
-                    "extra": p.get("extra", {}),
-                }, fh, indent=2)
+            atomic_write_json(rankings_dir / f"{key}.json", {
+                "request_id": key, "query_id": p["query_id"], "model_key": args.model,
+                "strategy": strategy, "condition": p["mr_name"], "variant": p["variant"],
+                "replicate": 1, "ranked_job_ids": ranked_job_ids, "status": response.status,
+                "extra": p.get("extra", {}),
+            }, indent=2)
+            atomic_write_json(raw_responses_dir / f"{key}.json", response.model_dump(), indent=2, default=str)
 
             if response.status == "ok":
                 n_ok += 1

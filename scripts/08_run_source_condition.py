@@ -35,6 +35,7 @@ import pandas as pd
 from jth_mr.llm.registry import resolve_model  # noqa: E402
 from jth_mr.llm.safety import PaidApiNotAuthorizedError, require_paid_api_authorization  # noqa: E402
 from jth_mr.llm.schemas import RankingRequest  # noqa: E402
+from jth_mr.utils.atomic_io import atomic_write_json, is_valid_json_file  # noqa: E402
 from jth_mr.utils.config import find_project_root, load_config  # noqa: E402
 from jth_mr.utils.logging import get_logger  # noqa: E402
 from jth_mr.utils.manifests import ManifestWriter, new_run_id  # noqa: E402
@@ -62,21 +63,44 @@ def request_key(model_key: str, strategy: str, query_id: str, condition: str, va
     return f"{model_key}__{strategy}__{query_id}__{condition}__{variant}__rep{replicate}"
 
 
-def already_done(raw_responses_dir: Path, key: str) -> bool:
+def already_done(raw_responses_dir: Path, key: str, expected_prompt_hash: str) -> bool:
+    """A cached response is only reusable if BOTH its status is "ok" AND its stored
+    prompt_hash matches the prompt currently being requested for this exact
+    request_id (D42/D-series cache-integrity correction). request_id alone
+    (model_key/strategy/query_id/condition/variant/replicate) is not sufficient:
+    two prompt files can share an identical request_id across a pilot/final (or any
+    other) boundary while differing in actual rendered content -- exactly the class
+    of bug found in the GPT-5.6 Luna/Qwen3-14B final cache-integrity audit (8 stale
+    responses per model, prompted by the same finding during Gemma 3's final
+    pre-run check, D37). A status="ok" response whose prompt_hash does not match is
+    treated exactly like a missing response: NOT reusable, regenerated fresh, never
+    silently accepted.
+    """
     path = raw_responses_dir / f"{key}.json"
     if not path.exists():
         return False
     try:
         with path.open(encoding="utf-8") as fh:
             data = json.load(fh)
-        return data.get("status") == "ok"
+        # D51: "invalid_ranking" is a final outcome (D46: excluded, never regenerated --
+        # re-sampling until valid would bias stochastic models); only transport
+        # "error" responses are retried on a resumed run.
+        if data.get("status") not in ("ok", "invalid_ranking"):
+            return False
+        if data.get("prompt_hash") != expected_prompt_hash:
+            return False
+        # D51: also require a complete ranking file (crash between the two writes).
+        rankings_dir = raw_responses_dir.parent / raw_responses_dir.name.replace("raw_responses", "rankings", 1)
+        return is_valid_json_file(rankings_dir / f"{key}.json")
     except Exception:  # noqa: BLE001
         return False
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--which", choices=["pilot", "final"], required=True)
+    parser.add_argument("--which", choices=["pilot", "final", "djinni", "poolsize"], required=True,
+                         help="'djinni' (D49): Djinni sensitivity replication; responses go to separate "
+                              "raw_responses_djinni/ and rankings_djinni/ directories.")
     parser.add_argument("--model", required=True, help="Model key from configs/models.yaml")
     parser.add_argument("--dry-run", action="store_true", help="Only print the cost estimate; send nothing.")
     parser.add_argument("--allow-paid-api", action="store_true",
@@ -86,9 +110,20 @@ def main() -> None:
     parser.add_argument("--max-requests", type=int, default=None)
     parser.add_argument("--max-cost-usd", type=float, default=None)
     parser.add_argument("--no-repeat-control", action="store_true", help="Skip exact-repeat replicates.")
+    parser.add_argument("--repeat-control-n", type=int, default=None,
+                         help="D48 (JBCS revision, E1): override the number of repeat-control queries "
+                              "(default: configs/experiment.yaml repeat_control.{pilot,final}_queries). "
+                              "--repeat-control-n 500 on the final sample extends the frozen n=100 primary "
+                              "set to all 500 queries; already-completed replicates are reused from cache. "
+                              "The n=100 primary analysis (D25) is unaffected: it is reconstructed by "
+                              "jth_mr.utils.repeat_control from the config value, not from this flag.")
     parser.add_argument("--limit-queries", type=int, default=None,
                          help="Smoke-test knob (Phase 23): only process the first N query_ids "
                               "(deterministic, sorted) instead of the whole sample.")
+    parser.add_argument("--only-queries", type=str, default=None,
+                         help="Technical-validation knob (D30): comma-separated explicit query_id "
+                              "list (e.g. 'q_5294') to process instead of the whole sample -- unlike "
+                              "--limit-queries, targets specific IDs rather than the first N sorted.")
     args = parser.parse_args()
 
     root = find_project_root()
@@ -110,18 +145,26 @@ def main() -> None:
         prompts = [p for p in prompts if p["query_id"] in keep_ids]
         logger.info("--limit-queries=%d: restricted to %d queries: %s",
                     args.limit_queries, len(prompts), sorted(keep_ids))
+    if args.only_queries is not None:
+        keep_ids = {q.strip() for q in args.only_queries.split(",") if q.strip()}
+        prompts = [p for p in prompts if p["query_id"] in keep_ids]
+        logger.info("--only-queries=%s: restricted to %d queries: %s",
+                    args.only_queries, len(prompts), sorted(keep_ids))
 
     all_query_ids = [p["query_id"] for p in prompts]
     rc_cfg = exp_cfg["repeat_control"]
     n_replicates = rc_cfg["pilot_replicates"] if args.which == "pilot" else rc_cfg["final_replicates"]
     n_rc_queries = rc_cfg["pilot_queries"] if args.which == "pilot" else rc_cfg["final_queries"]
+    if args.repeat_control_n is not None:
+        n_rc_queries = args.repeat_control_n
     repeat_control_ids = set() if args.no_repeat_control else determine_repeat_control_queries(
         all_query_ids, n_rc_queries, exp_cfg["random_seed"])
 
     # --- Build the full request plan (respecting resumability) ---
-    raw_responses_dir = root / paths_cfg["raw_responses_dir"]
+    suffix = "" if args.which in ("pilot", "final") else f"_{args.which}"
+    raw_responses_dir = root / (paths_cfg["raw_responses_dir"] + suffix)
     raw_responses_dir.mkdir(parents=True, exist_ok=True)
-    rankings_dir = root / paths_cfg["rankings_dir"]
+    rankings_dir = root / (paths_cfg["rankings_dir"] + suffix)
     rankings_dir.mkdir(parents=True, exist_ok=True)
 
     plan = []
@@ -129,7 +172,7 @@ def main() -> None:
         n_rep = n_replicates if p["query_id"] in repeat_control_ids else 1
         for replicate in range(1, n_rep + 1):
             key = request_key(args.model, strategy, p["query_id"], "source", "source", replicate)
-            if already_done(raw_responses_dir, key):
+            if already_done(raw_responses_dir, key, p["ranking_request"]["prompt_hash"]):
                 continue
             plan.append((key, replicate, p))
 
@@ -207,19 +250,17 @@ def main() -> None:
         for i, fut in enumerate(as_completed(futures), start=1):
             key, replicate, p, response = fut.result()
 
-            raw_path = raw_responses_dir / f"{key}.json"
-            with raw_path.open("w", encoding="utf-8") as fh:
-                json.dump(response.model_dump(), fh, indent=2, default=str)
-
+            # D51: ranking FIRST, raw response LAST (the raw file is the commit marker
+            # already_done() checks), both written atomically -- a power loss can never
+            # leave a "done" request without its ranking file.
             tag_to_job_id = p["tag_to_job_id"]
             ranked_job_ids = [tag_to_job_id[t] for t in response.ranking] if response.status == "ok" else []
-            ranking_path = rankings_dir / f"{key}.json"
-            with ranking_path.open("w", encoding="utf-8") as fh:
-                json.dump({
-                    "request_id": key, "query_id": p["query_id"], "model_key": args.model,
-                    "strategy": strategy, "condition": "source", "variant": "source",
-                    "replicate": replicate, "ranked_job_ids": ranked_job_ids, "status": response.status,
-                }, fh, indent=2)
+            atomic_write_json(rankings_dir / f"{key}.json", {
+                "request_id": key, "query_id": p["query_id"], "model_key": args.model,
+                "strategy": strategy, "condition": "source", "variant": "source",
+                "replicate": replicate, "ranked_job_ids": ranked_job_ids, "status": response.status,
+            }, indent=2)
+            atomic_write_json(raw_responses_dir / f"{key}.json", response.model_dump(), indent=2, default=str)
 
             if response.status == "ok":
                 n_ok += 1

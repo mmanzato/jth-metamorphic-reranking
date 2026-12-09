@@ -28,9 +28,14 @@ from jth_mr.metamorphic.invariance import (
     MR_CANDIDATE_SKILL_ORDER,
     MR_INSTRUCTION_PARAPHRASE,
     MR_JOB_FIELD_ORDER,
+    MR_ID_PERMUTATION,
     MR_JOB_ORDER,
+    MR_JOB_ORDER_FIXED_ID,
     MR_MISSING_REPRESENTATION,
+    MR_NEUTRAL_ID,
     MR_SERIALIZATION,
+    effective_tags,
+    tag_of_job,
 )
 from jth_mr.metamorphic.monotonicity import MonotonicityCase
 from jth_mr.utils.hashing import content_hash
@@ -47,13 +52,20 @@ EXPECTED_CHANGED_SPEC_FIELDS: dict[str, set[str]] = {
     MR_SERIALIZATION: {"serialization"},
     MR_INSTRUCTION_PARAPHRASE: {"instruction_id"},
     MR_MISSING_REPRESENTATION: {"missing_field_style"},
+    # D48: tag-decomposition relations. FIXED_ID changes the order AND (necessarily)
+    # the per-position tag tuple, while every job's tag stays the same -- verified
+    # explicitly in the structural checks below.
+    MR_JOB_ORDER_FIXED_ID: {"job_order", "job_tags"},
+    MR_ID_PERMUTATION: {"job_tags"},
+    MR_NEUTRAL_ID: {"job_tags"},
 }
 
 # Permutation-based MRs, where applicability depends on the length of the permuted
 # sequence (a sequence of length <= 1 has no non-identity permutation). Toggle-based
 # MRs (serialization, paraphrase, missing-representation) are always applicable: they
 # have exactly two well-defined states and the toggle always flips.
-_PERMUTATION_MRS = {MR_JOB_ORDER, MR_CANDIDATE_SKILL_ORDER, MR_CANDIDATE_FIELD_ORDER, MR_JOB_FIELD_ORDER}
+_PERMUTATION_MRS = {MR_JOB_ORDER, MR_CANDIDATE_SKILL_ORDER, MR_CANDIDATE_FIELD_ORDER, MR_JOB_FIELD_ORDER,
+                    MR_JOB_ORDER_FIXED_ID, MR_ID_PERMUTATION}
 
 
 class MetamorphicAuditError(Exception):
@@ -89,6 +101,12 @@ def _dimension_value(spec: PresentationSpec, mr_name: str, request: CanonicalReq
         return spec.instruction_id
     if mr_name == MR_MISSING_REPRESENTATION:
         return spec.missing_field_style
+    if mr_name == MR_JOB_ORDER_FIXED_ID:
+        return spec.job_order
+    if mr_name in (MR_ID_PERMUTATION, MR_NEUTRAL_ID):
+        # Tag assigned to each job, in a fixed job order -> changes iff some job's tag changed.
+        mapping = tag_of_job(spec)
+        return tuple(mapping[j] for j in sorted(mapping))
     raise ValueError(f"_dimension_value does not know about relation '{mr_name}'")
 
 
@@ -187,6 +205,23 @@ def audit_invariance(
         valid_values = {"omitted", "explicit_placeholder"}
         ok = transformed_spec.missing_field_style in valid_values
         details["valid_missing_field_style"] = ok
+        structurally_sound = ok
+
+    elif mr_name in (MR_JOB_ORDER_FIXED_ID, MR_ID_PERMUTATION, MR_NEUTRAL_ID):
+        src_map, new_map = tag_of_job(source_spec), tag_of_job(transformed_spec)
+        new_tags = effective_tags(transformed_spec)
+        ok = (set(source_spec.job_order) == set(transformed_spec.job_order)
+              and len(new_tags) == len(set(new_tags)) == len(transformed_spec.job_order))
+        if mr_name == MR_JOB_ORDER_FIXED_ID:
+            ok = ok and src_map == new_map  # every job keeps its source tag
+        elif mr_name == MR_ID_PERMUTATION:
+            ok = ok and transformed_spec.job_order == source_spec.job_order \
+                and set(new_tags) == set(effective_tags(source_spec))
+        else:  # MR_NEUTRAL_ID
+            ok = ok and transformed_spec.job_order == source_spec.job_order \
+                and not (set(new_tags) & set(effective_tags(source_spec))) \
+                and len({len(t) for t in new_tags}) == 1
+        details["tag_structure_ok"] = ok
         structurally_sound = ok
 
     # --- Three-way status (D18) ---

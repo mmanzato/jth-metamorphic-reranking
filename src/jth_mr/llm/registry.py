@@ -50,6 +50,24 @@ def _ensure_builtin_providers_registered() -> None:
     except ImportError:
         pass
 
+    try:
+        from jth_mr.llm.providers.gemma_provider import GemmaProvider
+        register_provider("gemma", GemmaProvider)
+    except ImportError:
+        pass
+
+    try:
+        from jth_mr.llm.providers.gpt_oss_provider import GptOssProvider
+        register_provider("gpt_oss", GptOssProvider)
+    except ImportError:
+        pass
+
+    try:
+        from jth_mr.llm.providers.gemini_provider import GeminiProvider
+        register_provider("gemini", GeminiProvider)
+    except ImportError:
+        pass
+
 
 def build_model_config(key: str, entry: dict[str, Any]) -> ModelConfig:
     known_fields = {

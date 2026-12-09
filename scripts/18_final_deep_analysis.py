@@ -157,20 +157,55 @@ def main() -> None:
     logger.info("Table 5 (robustness by MR, full metrics) written to %s", table5_path)
 
     # ================================================================
-    # Table 6 -- MR vs exact-repeat excess instability (reuses scripts/12's output,
-    # which already recomputes the repeat-control mean from the stored query-level
-    # table rather than any hardcoded value)
+    # Table 6 -- MR vs exact-repeat excess instability
+    #
+    # 2026-09-25 correction: both the RBO- and MARD-based repeat-control baselines
+    # here now come from scripts/19_repeat_control_100_primary.py's PRIMARY n=100
+    # analysis -- the same pre-specified repeat-control query subset used for the
+    # primary RBO comparisons, never silently mixed with the larger n=123
+    # (pilot/final-overlap "bonus") set. The previous version of this table computed
+    # `excess_rank_displacement` from the full n=123-available set regardless of what
+    # population the adjacent RBO/excess-RBO-loss columns used -- an inconsistency,
+    # not a different design choice; the n=123 sensitivity values are kept alongside,
+    # clearly suffixed, never silently dropped. Requires scripts/19 to have already
+    # been run for this model (fails loudly, not silently, if its output is missing).
     # ================================================================
-    mr_stats_path = stats_dir / f"{prefix}_mr_statistics.csv"
-    table6_df = pd.read_csv(mr_stats_path)
-    # Add excess_rank_displacement = MARD_MR - mean_MARD_repeat (D-required, not
-    # previously in scripts/12's output).
-    mard_repeat_mean = float(repeat_ql["mard"].mean()) if "mard" in repeat_ql.columns else float("nan")
-    table6_df["mard_repeat_control_mean"] = mard_repeat_mean
-    table6_df["excess_rank_displacement"] = table6_df["mard_mean"] - mard_repeat_mean
+    repeat100_path = stats_dir / f"{prefix}_mr_statistics_repeat100_vs_repeat123.csv"
+    if not repeat100_path.exists():
+        raise FileNotFoundError(
+            f"{repeat100_path} not found -- run scripts/19_repeat_control_100_primary.py "
+            f"--which {args.which} --model {args.model} before scripts/18 (Table 6 requires "
+            f"its primary-n100/sensitivity-n123 MARD and RBO baselines)."
+        )
+    repeat100 = pd.read_csv(repeat100_path)
+    primary100 = repeat100[repeat100["analysis"].str.startswith("PRIMARY")].set_index("mr_name")
+    sensitivity123 = repeat100[repeat100["analysis"].str.startswith("SENSITIVITY")].set_index("mr_name")
+
+    table6_df = pd.DataFrame({
+        "mr_name": primary100.index,
+        "n_queries_mr": primary100["n_queries_mr"].values,
+        "rbo_mean": primary100["rbo_mean"].values,
+        "repeat_control_rbo_mean_primary100": primary100["repeat_control_rbo_mean"].values,
+        "excess_rbo_loss_vs_repeat_control_primary100": primary100["excess_rbo_loss_vs_repeat_control"].values,
+        "excess_rbo_loss_vs_repeat_control_sensitivity123": sensitivity123.loc[
+            primary100.index, "excess_rbo_loss_vs_repeat_control"].values,
+        "mard_mean": primary100["mard_mean"].values,
+        "mard_repeat_control_mean_primary100": primary100["repeat_control_mard_mean"].values,
+        "excess_rank_displacement_primary100": primary100["excess_rank_displacement_vs_repeat_control"].values,
+        "mard_repeat_control_mean_sensitivity123": sensitivity123.loc[
+            primary100.index, "repeat_control_mard_mean"].values,
+        "excess_rank_displacement_sensitivity123": sensitivity123.loc[
+            primary100.index, "excess_rank_displacement_vs_repeat_control"].values,
+        "adjusted_p_value_primary100": primary100["adjusted_p_value"].values,
+        "fdr_rejected_primary100": primary100["fdr_rejected"].values,
+    })
     table6_path = tables_dir / f"{prefix}_table6_mr_vs_repeat_excess_instability.csv"
     table6_df.to_csv(table6_path, index=False)
-    logger.info("Table 6 (MR vs. repeat-control excess instability) written to %s", table6_path)
+    logger.info("Table 6 (MR vs. repeat-control excess instability, primary n=100 + sensitivity n=123) "
+                "written to %s", table6_path)
+    logger.info("\n%s", table6_df[["mr_name", "excess_rbo_loss_vs_repeat_control_primary100",
+                                     "excess_rank_displacement_primary100",
+                                     "excess_rank_displacement_sensitivity123"]].to_string(index=False))
 
     # ================================================================
     # Table 7 -- Target Dropout@5/@10 by MR (already in Table 5; separate view for clarity)
@@ -310,11 +345,11 @@ def main() -> None:
     retr_means = [retr[m].mean() for m in metrics]
     llm_means = [llm[m].mean() for m in metrics]
     ax.bar(x - width / 2, retr_means, width, label="Retriever")
-    ax.bar(x + width / 2, llm_means, width, label="GPT-5.6 Luna")
+    ax.bar(x + width / 2, llm_means, width, label=args.model)
     ax.set_xticks(x)
     ax.set_xticklabels(metrics, rotation=30, ha="right")
     ax.set_ylabel("Score")
-    ax.set_title(f"Effectiveness: Retriever vs. GPT-5.6 Luna ({args.which}, n={len(common)})")
+    ax.set_title(f"Effectiveness: Retriever vs. {args.model} ({args.which}, n={len(common)})")
     ax.legend()
     fig.tight_layout()
     fig.savefig(figures_dir / f"{prefix}_fig_effectiveness_retriever_vs_llm.pdf")

@@ -22,7 +22,8 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from jth_mr.llm.base import LLMProvider, ModelConfig
+from jth_mr.llm.base import LLMProvider, ModelConfig, resolve_sampling, apply_mlx_memory_limits
+from jth_mr.llm.providers.mlx_constrained_decoding import RankingConstraint
 from jth_mr.llm.schemas import RankingRequest, RankingResponse, validate_ranking
 from jth_mr.utils.config import find_project_root, load_config
 from jth_mr.utils.logging import get_logger
@@ -47,6 +48,7 @@ class MLXProvider(LLMProvider):
     def __init__(self):
         try:
             import mlx.core as mx  # type: ignore
+            apply_mlx_memory_limits(mx)
             from mlx_lm import load, stream_generate  # type: ignore
             from mlx_lm.sample_utils import make_sampler  # type: ignore
         except ImportError as exc:
@@ -125,14 +127,39 @@ class MLXProvider(LLMProvider):
         # model + query_id + condition + variant + replicate in one reproducible,
         # collision-free string -- never derived from any model output.
         seed = derive_seed(self._base_seed, "mlx_generation", request.request_id)
-        sampler = self._make_sampler(**QWEN3_NON_THINKING_SAMPLING)
+        sampling, sampling_override = resolve_sampling(QWEN3_NON_THINKING_SAMPLING, model_config, "temp")
+        sampler = self._make_sampler(**sampling)
+
+        # D28 (Qwen3 output-validity investigation): constrained decoding is an
+        # explicit opt-in via ModelConfig.extra, never a silent global behavior
+        # change to qwen3_14b_mlx_4bit -- see
+        # src/jth_mr/llm/providers/mlx_constrained_decoding.py for what it does and
+        # does not guarantee. The prompt, pool, job identifiers, generation
+        # parameters (temp/top_p/top_k/min_p), and seed schedule are all unchanged;
+        # only the token-level sampling distribution at tag-content positions is
+        # masked.
+        use_constrained_decoding = bool(model_config.extra.get("constrained_decoding", False))
+        logits_processors = None
+        constraint = None
+        if use_constrained_decoding:
+            # D34: eos_token_ids is now an explicit, required parameter (the
+            # constraint no longer reads tok.eos_token_ids itself) -- Qwen3's own
+            # tokenizer.eos_token_ids remains the correct, authoritative source for
+            # THIS provider (unlike Gemma 3/mlx-vlm, which needs its runtime's
+            # resolved union set instead; see mlx_constrained_decoding.py
+            # "Generalization"). Passing it explicitly here is the identical value
+            # used implicitly before D34 -- no behavior change for Qwen3.
+            constraint = RankingConstraint(tokenizer, request.expected_tags, eos_token_ids=tokenizer.eos_token_ids)
+            logits_processors = [constraint]
 
         accepted_params = {
             "model_id": model_config.model_id,
             "enable_thinking": False,
-            **QWEN3_NON_THINKING_SAMPLING,
+            **sampling,
+            **({"sampling_override": sampling_override} if sampling_override else {}),
             "max_tokens": model_config.max_output_tokens,
             "mlx_seed": seed,
+            "constrained_decoding": use_constrained_decoding,
         }
 
         try:
@@ -144,9 +171,12 @@ class MLXProvider(LLMProvider):
             # silently break D27's reproducibility guarantee.
             with self._generation_lock:
                 self._mx.random.seed(seed)
-                for resp in self._stream_generate(
-                    model, tokenizer, prompt=prompt, max_tokens=model_config.max_output_tokens, sampler=sampler
-                ):
+                gen_kwargs = dict(
+                    prompt=prompt, max_tokens=model_config.max_output_tokens, sampler=sampler
+                )
+                if logits_processors is not None:
+                    gen_kwargs["logits_processors"] = logits_processors
+                for resp in self._stream_generate(model, tokenizer, **gen_kwargs):
                     full_text += resp.text
                     last_resp = resp
             if "<think>" in full_text or "</think>" in full_text:
@@ -171,8 +201,13 @@ class MLXProvider(LLMProvider):
         latency = time.monotonic() - start
 
         # Strict local parsing: no repair of malformed output (task requirement --
-        # same policy as every other provider's validate_ranking() gate).
+        # same policy as every other provider's validate_ranking() gate). Note:
+        # json.loads() on the FULL stripped text (not just its first value) already
+        # rejects any trailing content after the JSON object as a parse error ("Extra
+        # data") -- this is what the D30 response_complete invariant below relies on
+        # for its "no trailing content" component.
         ranking: list[str] = []
+        parsed = None
         parse_error = None
         try:
             parsed = json.loads(full_text.strip())
@@ -181,12 +216,39 @@ class MLXProvider(LLMProvider):
             parse_error = f"JSON parse failed: {exc}"
 
         valid, validation_error = validate_ranking(ranking, request.expected_tags)
+
+        # D30: explicit provider-level completion invariant, computed regardless of
+        # whether constrained decoding is active (a general property of the response,
+        # not just of the constraint object) -- see docs/METHODOLOGICAL_DECISIONS.md
+        # D30. A response is only ever marked "ok" when this holds; never repaired
+        # otherwise.
+        all_tags_emitted_exactly_once = (
+            parse_error is None
+            and len(ranking) == len(request.expected_tags)
+            and set(ranking) == set(request.expected_tags)
+        )
+        valid_json_closed = parse_error is None and isinstance(parsed, dict) and "ranking" in parsed
+        finish_reason = getattr(last_resp, "finish_reason", None)
+        eos_reached_without_trailing_content = parse_error is None and finish_reason == "stop"
+        response_complete = (
+            all_tags_emitted_exactly_once and valid_json_closed and eos_reached_without_trailing_content
+        )
+
         error_msg = parse_error or validation_error
-        status = "ok" if (valid and parse_error is None) else "invalid_ranking"
+        status = "ok" if (valid and parse_error is None and response_complete) else "invalid_ranking"
         if status != "ok":
             logger.warning("Invalid ranking for %s: %s", request.request_id, error_msg)
 
         accepted_params["think_tag_detected"] = think_seen
+        accepted_params["all_tags_emitted_exactly_once"] = all_tags_emitted_exactly_once
+        accepted_params["valid_json_closed"] = valid_json_closed
+        accepted_params["eos_reached_without_trailing_content"] = eos_reached_without_trailing_content
+        accepted_params["response_complete"] = response_complete
+        if constraint is not None:
+            accepted_params["constraint_completed_all_tags"] = constraint.completed_all_tags()
+            accepted_params["constraint_remaining_tags"] = sorted(constraint.remaining)
+            accepted_params["constraint_all_tags_emitted_exactly_once"] = constraint.all_tags_emitted_exactly_once()
+            accepted_params["constraint_response_closed_legally"] = constraint.response_closed_legally()
         if last_resp is not None:
             accepted_params["generation_tps"] = getattr(last_resp, "generation_tps", None)
             accepted_params["prompt_tps"] = getattr(last_resp, "prompt_tps", None)

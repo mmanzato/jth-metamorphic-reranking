@@ -100,6 +100,284 @@ models:
       cached_input: 0.0
       output: 0.0
 
+  # Technical-run-only variant of qwen3_14b_mlx_4bit (2026-09-23, D28). Identical
+  # model weights/model_id/generation parameters/seed schedule to qwen3_14b_mlx_4bit
+  # above -- the ONLY difference is `constrained_decoding: true`, which
+  # MLXProvider.rank() reads to attach the RankingConstraint logits_processors
+  # (src/jth_mr/llm/providers/mlx_constrained_decoding.py). A separate model KEY
+  # (rather than a flag on the original entry) is deliberate: it gives this run its
+  # own cache-file/model_key namespace, so its responses can never collide with or
+  # overwrite the original unconstrained smoke-test responses already on disk, and it
+  # keeps this clearly labeled as a technical validation run, never silently mixed
+  # into the qwen3_14b_mlx_4bit experimental lineage. NOT for scientific/experimental
+  # use (no 30-query pilot or 500-query final run may use this key without a new,
+  # separately-documented decision).
+  qwen3_14b_mlx_4bit_technical:
+    provider: mlx
+    model_id: mlx-community/Qwen3-14B-4bit
+    base_model: Qwen/Qwen3-14B
+    hf_revision: a4d9b2df59d2c150bef02fcbe0d91046b7ca33a4
+    quantization: 4-bit
+    local: true
+    enabled: true
+    constrained_decoding: true  # read via ModelConfig.extra by MLXProvider (D28)
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+
+  # v2 of the technical-run-only variant (2026-09-24, D28 v2). The v1 constrained
+  # decoder above (qwen3_14b_mlx_4bit_technical) only masked ']'-containing tokens
+  # while tags remained; its first rerun fixed the original 7 failures but surfaced a
+  # NEW one (a response closed the surrounding JSON object via '}' with one tag still
+  # unplaced -- v1 never masked '}'). `src/jth_mr/llm/providers/mlx_constrained_decoding.py`
+  # was revised to mask ']', '}', and EOS uniformly while any tag remains (see D28 v2
+  # for the full account). A THIRD model key (not reusing qwen3_14b_mlx_4bit_technical)
+  # is used so this rerun's responses can never collide with or overwrite either the
+  # original unconstrained smoke-test responses OR the v1 constrained-run responses --
+  # all three remain independently inspectable. Same model weights/model_id/prompt/
+  # candidate pool/generation parameters/seed schedule as every other qwen3_14b_mlx_4bit*
+  # entry. NOT for scientific/experimental use.
+  qwen3_14b_mlx_4bit_technical_v2:
+    provider: mlx
+    model_id: mlx-community/Qwen3-14B-4bit
+    base_model: Qwen/Qwen3-14B
+    hf_revision: a4d9b2df59d2c150bef02fcbe0d91046b7ca33a4
+    quantization: 4-bit
+    local: true
+    enabled: true
+    constrained_decoding: true  # read via ModelConfig.extra by MLXProvider (D28 v2)
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+
+  # First EXPERIMENTAL (non-technical) use of the local Qwen3 provider (2026-09-24,
+  # D29). The constrained-v2 technical smoke test (qwen3_14b_mlx_4bit_technical_v2)
+  # reached 60/60 (100%) structurally valid rankings on the same 5 queries/60
+  # conditions used throughout the technical investigation, meeting the pre-registered
+  # acceptance bar for proceeding to the 30-query pilot. This key is what the pilot
+  # (and, if later authorized, the 500-query final experiment) actually uses -- a
+  # FOURTH distinct model key, so its responses can never collide with or overwrite
+  # any of: the original unconstrained smoke test (qwen3_14b_mlx_4bit), the v1
+  # constrained technical run (qwen3_14b_mlx_4bit_technical), or the v2 constrained
+  # technical smoke test (qwen3_14b_mlx_4bit_technical_v2). Identical model weights/
+  # model_id/prompt/candidate pool/generation parameters (D26)/seed schedule (D27) to
+  # every other qwen3_14b_mlx_4bit* entry; constrained decoding v2 (D28 v2) is always
+  # on for this key.
+  qwen3_14b_mlx_4bit_constrained_v2:
+    provider: mlx
+    model_id: mlx-community/Qwen3-14B-4bit
+    base_model: Qwen/Qwen3-14B
+    hf_revision: a4d9b2df59d2c150bef02fcbe0d91046b7ca33a4
+    quantization: 4-bit
+    local: true
+    enabled: true
+    constrained_decoding: true  # read via ModelConfig.extra by MLXProvider (D28 v2)
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+
+  # v3 technical validation key (2026-09-25, D30). The 30-query pilot run under
+  # qwen3_14b_mlx_4bit_constrained_v2 (now labeled development/diagnostic, D30)
+  # surfaced a 1.044% invalid rate, all 4 failures on one query (q_5294): the v2
+  # decoder correctly placed all 20 tags every time, but allowed trailing content
+  # (`)`, `</think>`, a second lowercase-tag JSON blob) after the valid array. v3
+  # (src/jth_mr/llm/providers/mlx_constrained_decoding.py) replaces v2's permissive
+  # "closing is now legal" step with a whole-response finite-state machine over the
+  # exact legal closing suffix. This key is for TECHNICAL VALIDATION ONLY (the
+  # original 5 smoke-test queries + q_5294, D30) -- NOT for scientific/experimental
+  # use, and never reused for the pilot itself.
+  qwen3_14b_mlx_4bit_constrained_v3_technical:
+    provider: mlx
+    model_id: mlx-community/Qwen3-14B-4bit
+    base_model: Qwen/Qwen3-14B
+    hf_revision: a4d9b2df59d2c150bef02fcbe0d91046b7ca33a4
+    quantization: 4-bit
+    local: true
+    enabled: true
+    constrained_decoding: true  # read via ModelConfig.extra by MLXProvider (D30 v3)
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+
+  # v3 authoritative scientific pilot key (2026-09-25, D30). Used ONLY if the
+  # qwen3_14b_mlx_4bit_constrained_v3_technical validation reaches 100% structurally
+  # valid responses with zero trailing-generation leaks. This key becomes the
+  # authoritative 30-query Qwen3 pilot (superseding qwen3_14b_mlx_4bit_constrained_v2,
+  # which is retroactively labeled development/diagnostic and excluded from later
+  # scientific cross-model tables, D30) -- run from scratch, reusing only the frozen
+  # prompts/query IDs/pools/MRs/seeds, never any prior Qwen3 response set.
+  qwen3_14b_mlx_4bit_constrained_v3:
+    provider: mlx
+    model_id: mlx-community/Qwen3-14B-4bit
+    base_model: Qwen/Qwen3-14B
+    hf_revision: a4d9b2df59d2c150bef02fcbe0d91046b7ca33a4
+    quantization: 4-bit
+    local: true
+    enabled: true
+    constrained_decoding: true  # read via ModelConfig.extra by MLXProvider (D30 v3)
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+
+  # Gemma 3 12B local integration (2026-09-26, D34/D35). Provider: "gemma" ->
+  # GemmaProvider (src/jth_mr/llm/providers/gemma_provider.py), which uses mlx-vlm
+  # (not mlx-lm) since this conversion is a vision-language checkpoint -- verified
+  # against the actual repo file listing, not assumed. Generation parameters
+  # (temp=1.0/top_p=0.95/top_k=64/min_p=0.0, D35) are hardcoded in the provider
+  # (GEMMA3_SAMPLING), not read from this config, matching the same convention as
+  # qwen3_14b_mlx_4bit*'s D26 values below -- `temperature`/`reasoning_effort` here
+  # are therefore unused, kept only for schema consistency.
+  #
+  # Technical-validation-only key: the micro-test stage (chat-template correctness,
+  # text-only generation, JSON production, tokenizer-aware constraint, cache
+  # isolation) uses THIS key exclusively. Never used for any scientific result.
+  gemma3_12b_mlx_4bit_technical:
+    provider: gemma
+    model_id: mlx-community/gemma-3-12b-it-4bit
+    base_model: google/gemma-3-12b-it
+    # Hugging Face snapshot commit hash actually downloaded and used, recorded for
+    # provenance (D-series manifest requirement) -- verified via
+    # huggingface_hub.HfApi().model_info() on 2026-09-26.
+    hf_revision: 86cc6a8dedbc456dd0e4af01a9d09f396f77e558
+    quantization: 4-bit
+    local: true
+    enabled: true
+    constrained_decoding: true  # read via ModelConfig.extra by GemmaProvider (D34)
+    reasoning_effort: none  # unused by GemmaProvider; see D35
+    temperature: null       # unused by GemmaProvider; see D35 (GEMMA3_SAMPLING is hardcoded)
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+
+  # 5-query scientific smoke-test key (task's "Five-query scientific smoke test"
+  # stage). A NEW, isolated cache namespace from qwen3_14b_mlx_4bit_technical --
+  # never reuses any Qwen3 or GPT response. Constrained decoding on from the start
+  # (no unconstrained-baseline Gemma smoke test was requested or run). NOT the
+  # 30-query pilot -- that requires a separate, later authorization.
+  gemma3_12b_mlx_4bit_constrained:
+    provider: gemma
+    model_id: mlx-community/gemma-3-12b-it-4bit
+    base_model: google/gemma-3-12b-it
+    hf_revision: 86cc6a8dedbc456dd0e4af01a9d09f396f77e558
+    quantization: 4-bit
+    local: true
+    enabled: true
+    constrained_decoding: true  # read via ModelConfig.extra by GemmaProvider (D34)
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+
+  # Authoritative 30-query scientific pilot key (2026-09-24). Approved after the
+  # gemma3_12b_mlx_4bit_technical / gemma3_12b_mlx_4bit_constrained technical stage
+  # reached 100% structural validity (D36, markdown-code-fence PREAMBLE fix) and the
+  # 5-query scientific smoke test reached 60/60 valid. A clean cache namespace,
+  # distinct from both prior Gemma keys -- the 30 frozen pilot query IDs
+  # (artifacts/manifests/sample_pilot_query_ids.json) are disjoint from the 5
+  # final-sample smoke-test query IDs used under gemma3_12b_mlx_4bit_constrained, so
+  # no response is shared between the two even incidentally. Same model artifact,
+  # revision, quantization, generation parameters (D35), chat-template handling, and
+  # constrained decoder (D34/D36, constrain_preamble=True) as the technical stage --
+  # nothing about the Gemma configuration changes here, only the cache identity.
+  gemma3_12b_mlx_4bit_pilot:
+    provider: gemma
+    model_id: mlx-community/gemma-3-12b-it-4bit
+    base_model: google/gemma-3-12b-it
+    hf_revision: 86cc6a8dedbc456dd0e4af01a9d09f396f77e558
+    quantization: 4-bit
+    local: true
+    enabled: true
+    constrained_decoding: true  # read via ModelConfig.extra by GemmaProvider (D34)
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+
+  # Authoritative 500-query final scientific key (2026-09-25). Deliberately a NEW,
+  # dedicated cache namespace -- NOT shared with gemma3_12b_mlx_4bit_pilot, unlike the
+  # GPT-5.6 Luna / Qwen3 precedent of reusing one key across pilot+final. Reason:
+  # independent verification (before any generation) found that 8 of the 304
+  # (query, MR, variant) combinations shared between the pilot's 30 queries and the
+  # final 500-query sample have DIFFERENT prompt_hash values between
+  # artifacts/prompts/pilot/ and artifacts/prompts/final/ -- confined exactly to the
+  # 3 permutation-based MRs affected by D18's no-op-transformation fix
+  # (MR_CANDIDATE_FIELD_ORDER: 3, MR_CANDIDATE_SKILL_ORDER: 3, MR_JOB_FIELD_ORDER: 2;
+  # source/MR_JOB_ORDER/MR_SERIALIZATION/MR_INSTRUCTION_PARAPHRASE/
+  # MR_MISSING_REPRESENTATION/MR_MONOTONICITY: 0 mismatches). The pilot's prompt files
+  # were generated before this fix and were never regenerated afterward (frozen,
+  # historical); the final prompt set was generated after the fix. Because the
+  # response cache's `already_done()` check keys only on request_id (model_key,
+  # strategy, query_id, condition, variant, replicate) and does NOT independently
+  # verify prompt_hash equality, sharing a model key across pilot+final would silently
+  # reuse 8 stale, pre-fix (no-op) pilot responses as if they were valid final-sample
+  # data. A dedicated key avoids this entirely: every one of the 5,414 final-design
+  # requests is generated fresh, with zero risk of stale-prompt contamination. Same
+  # model artifact, revision, quantization, generation parameters (D35), chat-template
+  # handling, and constrained decoder (D34/D36, constrain_preamble=True) as the pilot
+  # -- nothing about the Gemma configuration changes here, only the cache identity.
+  gemma3_12b_mlx_4bit_final:
+    provider: gemma
+    model_id: mlx-community/gemma-3-12b-it-4bit
+    base_model: google/gemma-3-12b-it
+    hf_revision: 86cc6a8dedbc456dd0e4af01a9d09f396f77e558
+    quantization: 4-bit
+    local: true
+    enabled: true
+    constrained_decoding: true  # read via ModelConfig.extra by GemmaProvider (D34)
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+
   gpt_oss_local:
     provider: ollama
     model_id: TBD
@@ -127,3 +405,461 @@ models:
       input: null
       cached_input: null
       output: null
+
+  # GPT-OSS 20B local integration (2026-09-25, D40). Provider: "gpt_oss" ->
+  # GptOssProvider (src/jth_mr/llm/providers/gpt_oss_provider.py), which uses
+  # mlx-lm (the SAME runtime as qwen3_14b_mlx_4bit* -- GPT-OSS is a text-only MoE
+  # checkpoint, unlike Gemma 3's vision-language checkpoint, so no new optional
+  # dependency group was needed; mlx-lm==0.31.3, already installed for Qwen3,
+  # already supports the gpt_oss architecture natively). Generation parameters
+  # (temp=1.0/top_p=1.0/top_k=0/min_p=0.0, D40) and reasoning_effort="low" are
+  # hardcoded in the provider (GPT_OSS_SAMPLING/GPT_OSS_REASONING_EFFORT), not read
+  # from this config, matching the same convention as every other local model's
+  # D-series values below -- `temperature`/`reasoning_effort` here are therefore
+  # unused, kept only for schema consistency.
+  #
+  # Weight artifact: mlx-community/gpt-oss-20b-MXFP4-Q8 -- a faithful MLX repackaging
+  # of OpenAI's own native MXFP4 MoE quantization (not an independent re-quantization
+  # like a "-Q4" variant would be), converted from openai/gpt-oss-20b via
+  # mlx-lm==0.27.0. Not gated. ~11.2 GB on disk (3 safetensors shards).
+  #
+  # Technical-validation-only key: the micro-test stage (chat-template correctness,
+  # harmony reasoning_effort kwarg, tokenizer-aware constraint, cache isolation)
+  # uses THIS key exclusively. Never used for any scientific result.
+  gpt_oss_20b_mlx_technical:
+    provider: gpt_oss
+    model_id: mlx-community/gpt-oss-20b-MXFP4-Q8
+    base_model: openai/gpt-oss-20b
+    # Hugging Face snapshot commit hash actually downloaded and used, recorded for
+    # provenance (D-series manifest requirement) -- verified via
+    # huggingface_hub.HfApi().model_info() on 2026-09-25.
+    hf_revision: 773a7da77e569019bb0fd17a554b263738d669a3
+    quantization: MXFP4 (native OpenAI quantization, repackaged for MLX)
+    local: true
+    enabled: true
+    constrained_decoding: true  # read via ModelConfig.extra by GptOssProvider (D40)
+    reasoning_effort: none  # unused by GptOssProvider; see D40 (GPT_OSS_REASONING_EFFORT is hardcoded)
+    temperature: null       # unused by GptOssProvider; see D40 (GPT_OSS_SAMPLING is hardcoded)
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+
+  # 5-query scientific smoke-test key. A NEW, isolated cache namespace from
+  # gpt_oss_20b_mlx_technical -- never reuses any GPT-5.6 Luna, Qwen3, or Gemma 3
+  # response. Constrained decoding (with constrain_preamble=True, D40) on from the
+  # start. NOT the 30-query pilot -- that requires a separate, later authorization.
+  gpt_oss_20b_mlx_constrained:
+    provider: gpt_oss
+    model_id: mlx-community/gpt-oss-20b-MXFP4-Q8
+    base_model: openai/gpt-oss-20b
+    hf_revision: 773a7da77e569019bb0fd17a554b263738d669a3
+    quantization: MXFP4 (native OpenAI quantization, repackaged for MLX)
+    local: true
+    enabled: true
+    constrained_decoding: true  # read via ModelConfig.extra by GptOssProvider (D40)
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+
+  # Authoritative 30-query scientific pilot key (2026-09-25, D40/D41). Approved
+  # after the technical/smoke-test stage reached 100% structural validity (0
+  # analysis-channel leakage, 0 empty-rankings, 0 final errors after retry
+  # absorption). A clean cache namespace, distinct from gpt_oss_20b_mlx_technical
+  # AND gpt_oss_20b_mlx_constrained (the 5-query smoke-test key) -- the 30 frozen
+  # pilot query IDs are disjoint from the 5 final-sample smoke-test query IDs, so no
+  # response is shared even incidentally, and using a dedicated key removes any
+  # doubt. Same model artifact, revision, quantization, generation parameters
+  # (D40), reasoning_effort="low", and constrained decoder (constrain_preamble=True,
+  # D34/D36/D40) as the technical stage -- nothing about the GPT-OSS configuration
+  # changes here, only the cache identity. Per D41, this condition is described as
+  # "GPT-OSS under a direct constrained-ranking protocol," not unrestricted
+  # low-reasoning generation.
+  gpt_oss_20b_mlx_pilot:
+    provider: gpt_oss
+    model_id: mlx-community/gpt-oss-20b-MXFP4-Q8
+    base_model: openai/gpt-oss-20b
+    hf_revision: 773a7da77e569019bb0fd17a554b263738d669a3
+    quantization: MXFP4 (native OpenAI quantization, repackaged for MLX)
+    local: true
+    enabled: true
+    constrained_decoding: true  # read via ModelConfig.extra by GptOssProvider (D40)
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+
+  # Authoritative 500-query final scientific key (2026-09-25, D40/D41/D43).
+  # Deliberately a NEW, dedicated cache namespace -- NOT shared with
+  # gpt_oss_20b_mlx_pilot (unlike the GPT-5.6 Luna / Qwen3 precedent that required
+  # the D43 correction). This intentionally follows the safer strategy already used
+  # for Gemma 3's final run (D37): zero pilot-response reuse, so the entire frozen
+  # final design (~5,414 requests) is generated fresh. Same model artifact,
+  # revision, quantization, generation parameters (D40), reasoning_effort="low",
+  # and D42-corrected constrained decoder (constrain_preamble=True) as the pilot --
+  # nothing about the GPT-OSS configuration changes here, only the cache identity.
+  # Per D41, this condition is "GPT-OSS under a direct constrained-ranking
+  # protocol," not unrestricted low-reasoning generation. Sampling is NOT altered
+  # in response to the pilot's low exact-repeat-RBO finding (D40 pilot report §4).
+  gpt_oss_20b_mlx_final:
+    provider: gpt_oss
+    model_id: mlx-community/gpt-oss-20b-MXFP4-Q8
+    base_model: openai/gpt-oss-20b
+    hf_revision: 773a7da77e569019bb0fd17a554b263738d669a3
+    quantization: MXFP4 (native OpenAI quantization, repackaged for MLX)
+    local: true
+    enabled: true
+    constrained_decoding: true  # read via ModelConfig.extra by GptOssProvider (D40)
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+
+  # Gemini 3.8 Flash local integration (2026-09-28, D45). Provider: "gemini" ->
+  # GeminiProvider (src/jth_mr/llm/providers/gemini_provider.py), using the current
+  # official `google-genai` SDK's `generate_content` API (not the newer, less-mature
+  # -in-this-SDK Interactions API -- see D45 for the full tradeoff). A PAID,
+  # commercial API (unlike every other model in this project except gpt56_luna) --
+  # gated by the existing PAID_PROVIDERS safety mechanism (D22), requires
+  # --allow-paid-api. thinking_level="low" and sampling_parameters are hardcoded in
+  # the provider (GEMINI_THINKING_LEVEL; temperature/top_p/top_k intentionally never
+  # set, D45), not read from this config -- `temperature`/`reasoning_effort` here are
+  # therefore unused, kept only for schema consistency with every other model entry.
+  #
+  # Technical-validation-only key: the micro-test stage (auth, model availability,
+  # low-thinking config, frozen-prompt transport, structured-output schema, usage
+  # metadata, cost calculation, retry handling) uses THIS key exclusively. Never
+  # used for any scientific result.
+  gemini_3_8_flash_technical:
+    provider: gemini
+    model_id: gemini-3.8-flash
+    base_model: gemini-3.8-flash
+    local: false
+    enabled: true
+    constrained_decoding: false  # N/A -- native structured output (response_schema), not a local FSM
+    reasoning_effort: none  # unused by GeminiProvider; see D45 (GEMINI_THINKING_LEVEL is hardcoded)
+    temperature: null       # unused by GeminiProvider; see D45 (never explicitly set, model default)
+    max_output_tokens: 2048
+    use_structured_outputs: true
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.75
+      cached_input: 0.075
+      output: 3.75
+
+  # 5-query scientific smoke-test key. A NEW, isolated cache namespace from
+  # gemini_3_8_flash_technical -- never reuses any other model's response, and never
+  # shared with a future gemini_3_8_flash_pilot/final key. Native structured output
+  # on from the start. NOT the 30-query pilot -- that requires a separate, later
+  # authorization.
+  gemini_3_8_flash_smoke:
+    provider: gemini
+    model_id: gemini-3.8-flash
+    base_model: gemini-3.8-flash
+    local: false
+    enabled: true
+    constrained_decoding: false
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: true
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.75
+      cached_input: 0.075
+      output: 3.75
+
+  # Authoritative 30-query scientific pilot key (2026-09-28, D45). Approved after
+  # the technical/smoke-test stage reached 100% structural validity (60/60), the
+  # seed-range and retry-count bugs were found and fixed, and cost accounting was
+  # verified. A clean cache namespace, distinct from gemini_3_8_flash_technical AND
+  # gemini_3_8_flash_smoke -- the 30 frozen pilot query IDs are disjoint from the 5
+  # final-sample smoke-test query IDs, so no response is shared even incidentally,
+  # and using a dedicated key removes any doubt. Identical provider configuration
+  # to the smoke stage (thinking_level="low", no temperature/top_p/top_k, native
+  # structured output, Gemini-specific signed-int32 seed modulo) -- nothing about
+  # the Gemini configuration changes here, only the cache identity.
+  gemini_3_8_flash_pilot:
+    provider: gemini
+    model_id: gemini-3.8-flash
+    base_model: gemini-3.8-flash
+    local: false
+    enabled: true
+    constrained_decoding: false
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: true
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.75
+      cached_input: 0.075
+      output: 3.75
+
+  # Authoritative 500-query final scientific key (2026-09-28, D46). A NEW,
+  # dedicated cache namespace -- NOT shared with gemini_3_8_flash_technical,
+  # gemini_3_8_flash_smoke, or gemini_3_8_flash_pilot, following the safer
+  # Gemma/GPT-OSS final-run precedent (see gemma3_12b_mlx_4bit_final above) of a
+  # fresh key per final run rather than reusing a pilot key. Identical provider
+  # configuration to the pilot stage (thinking_level="low", no
+  # temperature/top_p/top_k, native structured output, Gemini-specific
+  # signed-int32 seed modulo, D45) -- nothing about the Gemini configuration
+  # changes here, only the cache identity. The pilot's 3 duplicate-tag invalid
+  # responses (D46) are accepted as genuine model/API-output failures under the
+  # frozen validate-never-repair policy; no schema/prompt/config change was made
+  # in response to them.
+  gemini_3_8_flash_final:
+    provider: gemini
+    model_id: gemini-3.8-flash
+    base_model: gemini-3.8-flash
+    local: false
+    enabled: true
+    constrained_decoding: false
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: true
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.75
+      cached_input: 0.075
+      output: 3.75
+
+  # --- D48 (JBCS revision, E2/E3): decoding-temperature conditions ---------------
+  # Each key is an exact copy of its final base key except `sampling_override`, which
+  # replaces ONLY the temperature (top_p/top_k/min_p stay at the model's documented
+  # defaults; see resolve_sampling in src/jth_mr/llm/base.py). Grid {0, 0.3, 0.7, 1.0}:
+  # each model's native temperature is already covered by its final key (Qwen 0.7,
+  # Gemma 1.0, GPT-OSS 1.0). Separate keys -> separate cache namespaces and seeds.
+  qwen3_14b_mlx_4bit_constrained_v3_t00:
+    provider: mlx
+    model_id: mlx-community/Qwen3-14B-4bit
+    base_model: Qwen/Qwen3-14B
+    hf_revision: a4d9b2df59d2c150bef02fcbe0d91046b7ca33a4
+    quantization: 4-bit
+    local: true
+    enabled: true
+    constrained_decoding: true
+    reasoning_effort: none
+    temperature: 0.0
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+    sampling_override:
+      temperature: 0.0
+  qwen3_14b_mlx_4bit_constrained_v3_t03:
+    provider: mlx
+    model_id: mlx-community/Qwen3-14B-4bit
+    base_model: Qwen/Qwen3-14B
+    hf_revision: a4d9b2df59d2c150bef02fcbe0d91046b7ca33a4
+    quantization: 4-bit
+    local: true
+    enabled: true
+    constrained_decoding: true
+    reasoning_effort: none
+    temperature: 0.3
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+    sampling_override:
+      temperature: 0.3
+  qwen3_14b_mlx_4bit_constrained_v3_t10:
+    provider: mlx
+    model_id: mlx-community/Qwen3-14B-4bit
+    base_model: Qwen/Qwen3-14B
+    hf_revision: a4d9b2df59d2c150bef02fcbe0d91046b7ca33a4
+    quantization: 4-bit
+    local: true
+    enabled: true
+    constrained_decoding: true
+    reasoning_effort: none
+    temperature: 1.0
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+    sampling_override:
+      temperature: 1.0
+  gemma3_12b_mlx_4bit_final_t00:
+    provider: gemma
+    model_id: mlx-community/gemma-3-12b-it-4bit
+    base_model: google/gemma-3-12b-it
+    hf_revision: 86cc6a8dedbc456dd0e4af01a9d09f396f77e558
+    quantization: 4-bit
+    local: true
+    enabled: true
+    constrained_decoding: true
+    reasoning_effort: none
+    temperature: 0.0
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+    sampling_override:
+      temperature: 0.0
+  gemma3_12b_mlx_4bit_final_t03:
+    provider: gemma
+    model_id: mlx-community/gemma-3-12b-it-4bit
+    base_model: google/gemma-3-12b-it
+    hf_revision: 86cc6a8dedbc456dd0e4af01a9d09f396f77e558
+    quantization: 4-bit
+    local: true
+    enabled: true
+    constrained_decoding: true
+    reasoning_effort: none
+    temperature: 0.3
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+    sampling_override:
+      temperature: 0.3
+  gemma3_12b_mlx_4bit_final_t07:
+    provider: gemma
+    model_id: mlx-community/gemma-3-12b-it-4bit
+    base_model: google/gemma-3-12b-it
+    hf_revision: 86cc6a8dedbc456dd0e4af01a9d09f396f77e558
+    quantization: 4-bit
+    local: true
+    enabled: true
+    constrained_decoding: true
+    reasoning_effort: none
+    temperature: 0.7
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+    sampling_override:
+      temperature: 0.7
+  gpt_oss_20b_mlx_final_t00:
+    provider: gpt_oss
+    model_id: mlx-community/gpt-oss-20b-MXFP4-Q8
+    base_model: openai/gpt-oss-20b
+    hf_revision: 773a7da77e569019bb0fd17a554b263738d669a3
+    quantization: MXFP4 (native OpenAI quantization, repackaged for MLX)
+    local: true
+    enabled: true
+    constrained_decoding: true
+    reasoning_effort: none
+    temperature: 0.0
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+    sampling_override:
+      temperature: 0.0
+  gpt_oss_20b_mlx_final_t03:
+    provider: gpt_oss
+    model_id: mlx-community/gpt-oss-20b-MXFP4-Q8
+    base_model: openai/gpt-oss-20b
+    hf_revision: 773a7da77e569019bb0fd17a554b263738d669a3
+    quantization: MXFP4 (native OpenAI quantization, repackaged for MLX)
+    local: true
+    enabled: true
+    constrained_decoding: true
+    reasoning_effort: none
+    temperature: 0.3
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+    sampling_override:
+      temperature: 0.3
+  gpt_oss_20b_mlx_final_t07:
+    provider: gpt_oss
+    model_id: mlx-community/gpt-oss-20b-MXFP4-Q8
+    base_model: openai/gpt-oss-20b
+    hf_revision: 773a7da77e569019bb0fd17a554b263738d669a3
+    quantization: MXFP4 (native OpenAI quantization, repackaged for MLX)
+    local: true
+    enabled: true
+    constrained_decoding: true
+    reasoning_effort: none
+    temperature: 0.7
+    max_output_tokens: 2048
+    use_structured_outputs: false
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.0
+      cached_input: 0.0
+      output: 0.0
+    sampling_override:
+      temperature: 0.7
+
+  # --- D48 (JBCS revision): Claude Haiku 5.5 replaces Gemini 3.8 Flash -----------
+  # Provider: AnthropicProvider (native structured output with the SAME schema as
+  # gpt56_luna, thinking disabled, model-default sampling -- Claude models reject
+  # non-default temperature). PAID: gated by --allow-paid-api (D22). Pricing from
+  # Anthropic's published rates for prompts up to 100K tokens; RE-VERIFY before a run.
+  # `_technical` is for the micro-test only (never a scientific result).
+  claude_haiku_5_5_technical:
+    provider: anthropic
+    model_id: claude-haiku-5-5
+    enabled: true
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: true
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.10
+      cached_input: 0.01
+      output: 0.50
+  claude_haiku_5_5_final:
+    provider: anthropic
+    model_id: claude-haiku-5-5
+    enabled: true
+    reasoning_effort: none
+    temperature: null
+    max_output_tokens: 2048
+    use_structured_outputs: true
+    disable_server_side_storage: true
+    pricing_usd_per_million_tokens:
+      input: 0.10
+      cached_input: 0.01
+      output: 0.50

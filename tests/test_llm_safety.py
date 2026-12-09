@@ -33,6 +33,15 @@ def test_anthropic_also_gated():
         require_paid_api_authorization("anthropic", allow_paid_api=False)
 
 
+def test_gemini_also_gated():
+    """D45: Gemini 3.8 Flash is a paid, commercial API exactly like openai/anthropic
+    -- must require --allow-paid-api, never treated as a local/free provider.
+    """
+    with pytest.raises(PaidApiNotAuthorizedError):
+        require_paid_api_authorization("gemini", allow_paid_api=False)
+    require_paid_api_authorization("gemini", allow_paid_api=True)  # must not raise
+
+
 def test_unknown_provider_fails_safe_as_gated():
     """An unrecognized provider name must be treated as requiring authorization
     (fail safe), never silently allowed through.

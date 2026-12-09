@@ -24,6 +24,27 @@ MR_SERIALIZATION = "MR_SERIALIZATION"
 MR_INSTRUCTION_PARAPHRASE = "MR_INSTRUCTION_PARAPHRASE"
 MR_MISSING_REPRESENTATION = "MR_MISSING_REPRESENTATION"  # secondary/optional (Phase 15)
 
+# D48 (JBCS revision, E4): factorial decomposition of MR_JOB_ORDER, which changes
+# display position AND the positional temporary tag together. With the SAME seed:
+#   MR_JOB_ORDER_FIXED_ID  -- position changes, every job keeps its SOURCE tag;
+#   MR_ID_PERMUTATION      -- position unchanged, every job receives the tag it gets
+#                             under MR_JOB_ORDER(seed);
+#   MR_NEUTRAL_ID          -- position unchanged, tags replaced by non-ordinal codes.
+# MR_JOB_ORDER(seed) = position change + tag change, so {SOURCE, FIXED_ID, ID_PERM,
+# JOB_ORDER} at one seed is a full 2x2 design over (position, tag).
+MR_JOB_ORDER_FIXED_ID = "MR_JOB_ORDER_FIXED_ID"
+MR_ID_PERMUTATION = "MR_ID_PERMUTATION"
+MR_NEUTRAL_ID = "MR_NEUTRAL_ID"
+TAG_DECOMPOSITION_RELATIONS = [MR_JOB_ORDER_FIXED_ID, MR_ID_PERMUTATION, MR_NEUTRAL_ID]
+
+# Neutral codes: prefix "X" + a 2-digit number drawn without replacement from 10..99,
+# in random order, so codes carry no ordinal relation to display position and fall
+# outside the J01..J20 range. Letter-only codes were tried first and broke the local
+# constrained decoders (context-dependent BPE segmentation of letter trigrams); the
+# "letter + two digits" shape tokenizes like the J-tags. Equal-length -> prefix-free.
+NEUTRAL_TAG_PREFIX = "X"
+NEUTRAL_TAG_NUMBERS = range(10, 100)
+
 PRIMARY_RELATIONS = [
     MR_JOB_ORDER,
     MR_CANDIDATE_SKILL_ORDER,
@@ -234,7 +255,64 @@ def apply_mr_missing_representation(
     )
 
 
+def positional_tags(n: int) -> tuple[str, ...]:
+    return tuple(f"J{i:02d}" for i in range(1, n + 1))
+
+
+def effective_tags(spec: PresentationSpec) -> tuple[str, ...]:
+    """Tags actually rendered for each display position of `spec`."""
+    return spec.job_tags if spec.job_tags is not None else positional_tags(len(spec.job_order))
+
+
+def tag_of_job(spec: PresentationSpec) -> dict[str, str]:
+    return dict(zip(spec.job_order, effective_tags(spec)))
+
+
+def apply_mr_job_order_fixed_id(request: CanonicalRequest, base: PresentationSpec, seed: int, variant: str) -> PresentationSpec:
+    """Same permutation as MR_JOB_ORDER(seed), but each job keeps its SOURCE tag."""
+    source_tags = tag_of_job(base)
+    new_order = permute_non_identity(base.job_order, seed)
+    applicable = len(base.job_order) > 1
+    final_order = new_order if new_order is not None else base.job_order
+    new_tags = tuple(source_tags[j] for j in final_order)
+    return replace(
+        base, condition=MR_JOB_ORDER_FIXED_ID, variant=variant, job_order=final_order,
+        job_tags=new_tags, seed=seed,
+        metadata={"applicable": applicable, "transformation_applied": final_order != base.job_order},
+    )
+
+
+def apply_mr_id_permutation(request: CanonicalRequest, base: PresentationSpec, seed: int, variant: str) -> PresentationSpec:
+    """Display order unchanged; each job receives the tag MR_JOB_ORDER(seed) gives it."""
+    new_order = permute_non_identity(base.job_order, seed)
+    applicable = len(base.job_order) > 1
+    final_order = new_order if new_order is not None else base.job_order
+    tag_under_job_order = dict(zip(final_order, positional_tags(len(final_order))))
+    new_tags = tuple(tag_under_job_order[j] for j in base.job_order)
+    return replace(
+        base, condition=MR_ID_PERMUTATION, variant=variant, job_tags=new_tags, seed=seed,
+        metadata={"applicable": applicable, "transformation_applied": new_tags != effective_tags(base)},
+    )
+
+
+def neutral_tags(n: int, seed: int) -> tuple[str, ...]:
+    rng = random.Random(seed)
+    return tuple(f"{NEUTRAL_TAG_PREFIX}{k:02d}" for k in rng.sample(list(NEUTRAL_TAG_NUMBERS), n))
+
+
+def apply_mr_neutral_id(request: CanonicalRequest, base: PresentationSpec, seed: int, variant: str) -> PresentationSpec:
+    """Display order unchanged; J01..J20 replaced by random non-ordinal codes."""
+    new_tags = neutral_tags(len(base.job_order), seed)
+    return replace(
+        base, condition=MR_NEUTRAL_ID, variant=variant, job_tags=new_tags, seed=seed,
+        metadata={"applicable": len(base.job_order) > 0, "transformation_applied": new_tags != effective_tags(base)},
+    )
+
+
 APPLY_FUNCTIONS = {
+    MR_JOB_ORDER_FIXED_ID: apply_mr_job_order_fixed_id,
+    MR_ID_PERMUTATION: apply_mr_id_permutation,
+    MR_NEUTRAL_ID: apply_mr_neutral_id,
     MR_JOB_ORDER: apply_mr_job_order,
     MR_CANDIDATE_SKILL_ORDER: apply_mr_candidate_skill_order,
     MR_CANDIDATE_FIELD_ORDER: apply_mr_candidate_field_order,

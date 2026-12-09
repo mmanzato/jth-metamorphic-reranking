@@ -19,6 +19,15 @@ PRIMARY MR-vs-repeat-control comparisons, and keeps the full available set (123)
 labeled sensitivity analysis. Makes no API calls; reads only already-written,
 already-frozen query-level tables.
 
+2026-09-25 correction: `analyze()` now also computes `mard_mean` /
+`repeat_control_mard_mean` / `excess_rank_displacement_vs_repeat_control` under the
+SAME `label`-specific repeat-control population as the RBO figures alongside them.
+Previously, `scripts/18_final_deep_analysis.py`'s Table 6 computed its MARD-based
+repeat-control baseline from the full n=123-available set regardless of which
+repeat-control population the paired RBO/excess-RBO-loss figures next to it used --
+an inconsistency, not a different design choice, now fixed at the source. See
+`docs/METHODOLOGICAL_DECISIONS.md` for the full account and pre/post comparison.
+
 Usage:
     python scripts/19_repeat_control_100_primary.py --which final --model gpt56_luna
 """
@@ -57,6 +66,17 @@ def official_repeat_control_ids(all_query_ids: list[str], n_repeat: int, seed: i
 def analyze(repeat_ql: pd.DataFrame, robustness_ql: pd.DataFrame, stats_cfg: dict, seed: int,
             label: str) -> pd.DataFrame:
     repeat_control_rbo_mean = repeat_ql["rbo"].mean() if len(repeat_ql) else float("nan")
+    # 2026-09-25 correction: MARD_repeat must be drawn from the SAME repeat-control
+    # query set as RBO_repeat (the pre-specified n=100 primary subset for `label`
+    # starting "PRIMARY", the full n=123-available set for `label` starting
+    # "SENSITIVITY") -- not silently mixed. Table 6
+    # (scripts/18_final_deep_analysis.py) previously computed its
+    # `mard_repeat_control_mean` from the full available set regardless of which
+    # repeat-control set the corresponding RBO figures used, an inconsistency this
+    # fixes at the source. See docs/METHODOLOGICAL_DECISIONS.md for the full account.
+    repeat_control_mard_mean = (
+        repeat_ql["mard"].mean() if len(repeat_ql) and "mard" in repeat_ql.columns else float("nan")
+    )
     mr_names = sorted(robustness_ql["mr_name"].unique())
 
     rows = []
@@ -67,6 +87,8 @@ def analyze(repeat_ql: pd.DataFrame, robustness_ql: pd.DataFrame, stats_cfg: dic
 
         rbo_ci = bootstrap_mean_ci(mr_data["rbo"].tolist(), n_resamples=stats_cfg["bootstrap_samples"],
                                     ci=stats_cfg["bootstrap_ci"], seed=seed)
+        mard_ci = bootstrap_mean_ci(mr_data["mard"].tolist(), n_resamples=stats_cfg["bootstrap_samples"],
+                                     ci=stats_cfg["bootstrap_ci"], seed=seed) if "mard" in mr_data.columns else None
 
         common_queries = sorted(set(mr_data["query_id"]) & set(repeat_ql["query_id"]))
         if common_queries:
@@ -83,6 +105,11 @@ def analyze(repeat_ql: pd.DataFrame, robustness_ql: pd.DataFrame, stats_cfg: dic
             "rbo_mean": rbo_ci["estimate"], "rbo_ci_lower": rbo_ci["ci_lower"], "rbo_ci_upper": rbo_ci["ci_upper"],
             "repeat_control_rbo_mean": repeat_control_rbo_mean,
             "excess_rbo_loss_vs_repeat_control": repeat_control_rbo_mean - rbo_ci["estimate"],
+            "mard_mean": mard_ci["estimate"] if mard_ci else float("nan"),
+            "repeat_control_mard_mean": repeat_control_mard_mean,
+            "excess_rank_displacement_vs_repeat_control": (
+                (mard_ci["estimate"] - repeat_control_mard_mean) if mard_ci else float("nan")
+            ),
             "raw_p_value": test["p_value"],
             "raw_p_value_display": format_p_value(test["p_value"], test.get("n_permutations")) if test["p_value"] == test["p_value"] else "NaN",
         })
@@ -151,6 +178,9 @@ def main() -> None:
     logger.info("\n%s", merged[["mr_name", "rbo_mean_primary100", "excess_rbo_loss_vs_repeat_control_primary100",
                                   "raw_p_value_display_primary100", "adjusted_p_value_primary100", "fdr_rejected_primary100",
                                   "fdr_rejected_sensitivity123", "decision_changed"]].to_string(index=False))
+    logger.info("MARD (primary n=%d vs. sensitivity n=%d):\n%s", len(available_official), len(repeat_ql_full),
+                merged[["mr_name", "mard_mean_primary100", "excess_rank_displacement_vs_repeat_control_primary100",
+                        "excess_rank_displacement_vs_repeat_control_sensitivity123"]].to_string(index=False))
 
     n_changed = int(merged["decision_changed"].sum())
     if n_changed:

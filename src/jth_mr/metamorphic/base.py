@@ -59,6 +59,10 @@ class PresentationSpec:
     serialization: str = "structured_text"  # "structured_text" | "compact_json"
     instruction_id: str = "instruction_a"  # "instruction_a" (source) | "instruction_b" (paraphrase)
     missing_field_style: str = "omitted"  # "omitted" | "explicit_placeholder"
+    # D48 (JBCS revision, E4): explicit display tags aligned with `job_order` (tag of
+    # the job shown at position i). None = the original positional scheme
+    # (J01..J20 by display position), so every pre-D48 prompt renders byte-identically.
+    job_tags: tuple[str, ...] | None = None
     seed: int | None = None
     metadata: dict = field(default_factory=dict)
 

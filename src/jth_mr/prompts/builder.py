@@ -20,6 +20,12 @@ FIELD_LABELS = {
     "expertise_area": "Expertise area",
     "job_category": "Job category",
     "contract_type": "Contract type",
+    # D49 (Djinni replication) fields; JTH prompts never use these keys.
+    "position": "Position",
+    "primary_keyword": "Main technology or area",
+    "experience": "Experience",
+    "english_level": "English level",
+    "summary": "Summary",
 }
 
 
@@ -85,7 +91,7 @@ def render_prompt(
     job_items: list[JobItem] = []
     job_blocks = []
     for i, job_id in enumerate(spec.job_order, start=1):
-        tag = f"J{i:02d}"
+        tag = spec.job_tags[i - 1] if spec.job_tags is not None else f"J{i:02d}"
         tag_to_job_id[tag] = job_id
         entry = job_by_id[job_id]
         job_values = {f: entry.fields.get(f, ()) for f in spec.job_field_order}
@@ -104,9 +110,27 @@ def render_prompt(
         jobs_text = "\n\n".join(job_blocks)
         candidate_text = f"Candidate profile:\n{cand_block}"
 
+    schema_description = templates.schema_description
+    example = '"J01".."J20"'
+    n_examples = schema_description.count(example)
+    assert n_examples <= 1, "schema example text appears more than once; update D48/D50 logic"
+    non_j_tags = spec.job_tags is not None and not all(t.startswith("J") and t[1:].isdigit() for t in spec.job_tags)
+    # Templates without the identifier example (e.g. minimal test templates) are left as is.
+    if n_examples == 0:
+        pass
+    elif not non_j_tags and len(spec.job_order) != 20:
+        # D50 (pool-size variation): cite the actual positional range, e.g. "J01".."J40".
+        schema_description = schema_description.replace(example, f'"J01".."J{len(spec.job_order):02d}"')
+    elif non_j_tags:
+        # D48 (MR_NEUTRAL_ID): the output-format example names the identifiers; with
+        # non-J tags it must cite the codes actually shown, otherwise the instruction
+        # would contradict the input. J-scheme prompts are never touched.
+        schema_description = schema_description.replace(
+            example, f'"{spec.job_tags[0]}".."{spec.job_tags[-1]}"')
+
     prompt = (
         f"{instruction_text}\n\n"
-        f"{templates.schema_description}\n\n"
+        f"{schema_description}\n\n"
         f"{candidate_text}\n\n"
         f"{jobs_text}\n"
     )

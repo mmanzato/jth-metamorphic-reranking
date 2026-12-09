@@ -12,12 +12,17 @@ from __future__ import annotations
 
 # Providers that call a billed, external API. Adding a new paid provider (e.g. a
 # second commercial API) means adding its name here -- nothing else needs to change
-# for the gate to cover it.
-PAID_PROVIDERS = {"openai", "anthropic"}
+# for the gate to cover it. "gemini" (GeminiProvider, D45) would already be gated by
+# the fail-safe default in requires_paid_authorization() even without this entry,
+# but is listed explicitly for clarity/documentation, matching openai/anthropic.
+PAID_PROVIDERS = {"openai", "anthropic", "gemini"}
 
 # Providers that are always allowed to run without --allow-paid-api: DummyProvider
 # (no network call, no cost) and local/free inference (no external billed API).
-UNGATED_PROVIDERS = {"dummy", "ollama", "mlx"}
+# "gemma" (GemmaProvider, mlx-vlm-based, Phase 32) and "gpt_oss" (GptOssProvider,
+# mlx-lm-based, D40) are local/free exactly like "mlx" -- added here for the same
+# reason, not a new category of exemption.
+UNGATED_PROVIDERS = {"dummy", "ollama", "mlx", "gemma", "gpt_oss"}
 
 
 class PaidApiNotAuthorizedError(Exception):
