@@ -2413,3 +2413,42 @@ At the user's request (machine unusable), local runs switched from 4 parallel ch
 `JTH_PARALLEL=1` restores the old mode), and MLX's freed-buffer cache is capped at 2 GB
 (`apply_mlx_memory_limits`, env `JTH_MLX_CACHE_LIMIT_GB`). Neither changes prompts,
 sampling, seeds or outputs; only wall-clock time.
+
+---
+
+## D53 — E6 fair baselines (2026-12-10; POST HOC, exploratory, recorded after all E6 results were seen)
+
+**Why.** All E6 data were collected under the frozen D48 design; reading the results
+showed that two frozen E6 contrasts compare unlike quantities, so their sign is
+largely fixed by construction:
+
+1. *PSC vs single call (effectiveness).* The single-call reference is the SOURCE
+   presentation, whose job order IS the retriever order. Through position bias a
+   SOURCE call inherits retriever quality (RBO of the output to the retriever order:
+   e.g. GPT-5.6 Luna 0.677 with SOURCE vs 0.595 under a random order). PSC aggregates
+   three randomly ordered presentations, so "PSC vs SOURCE" measures retriever
+   anchoring, not the mitigation.
+2. *`psc_vs_single_repeat_gain`.* RBO(A, B) compares two PSC aggregates whose four
+   presentations all differ (seeds 101/202/303 vs 404/505/606), against a single-call
+   repeat of an IDENTICAL prompt; it is negative by construction.
+3. *`PSC_Delta_<MR>`.* RBO(A, B) (different permutations) minus RBO(A, A_MR), where
+   A_MR reuses A's permutation seeds; also negative by construction. The design has no
+   same-permutation PSC repeat, so the PSC excess sensitivity under the non-order MRs
+   is NOT identifiable from the E6 data. The manuscript reports this as a limitation,
+   not as a result.
+
+**What is added (`scripts/30_e6_fair_baselines.py`, no new LLM calls).** PSC is also
+compared with what it is meant to fix, a single call under an arbitrary order:
+MRR vs the mean MRR of the six single permuted calls of sets A/B; stability RBO(PSC_A,
+PSC_B) vs RBO between single calls under different random orders (pairs 101-404,
+202-505, 303-606). Paired percentile-bootstrap 95% CIs (10,000, seed 42). Outputs:
+`artifacts/reports/revision/D53_e6_fair_{means,contrasts}.csv` and per-query files.
+The frozen D48 E6 numbers remain in `revision_results.csv` and are reported alongside.
+
+**Result (n = 489–500 queries per model; all CIs exclude 0).** PSC improves on a single
+randomly ordered call in MRR (+0.020 Haiku … +0.072 GPT-OSS) and in stability (+0.072
+GPT-OSS … +0.112 Gemma RBO), for all five models. It remains below the single SOURCE
+call (−0.031 … −0.064 MRR) and below the retriever itself (−0.043 … −0.105 MRR); no LLM
+configuration beats the retriever's MRR (0.517–0.521), the best being GPT-5.6 Luna's
+SOURCE call (0.526; minus retriever +0.006, 95% CI [−0.023, +0.036]). Status: exploratory; it informs the discussion of
+E6 and must be labeled post hoc in the manuscript.
