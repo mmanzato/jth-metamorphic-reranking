@@ -1,0 +1,204 @@
+1 - RBO for swap of ranks 2-3: 0.0450
+1 - RBO for swap of ranks 3-4: 0.0270
+1 - RBO for swap of ranks 5-6: 0.0131
+RBO between two independent uniformly random 20-permutations: mean 0.439
+validity GPT-5.6 Luna: 22522/22603 = 99.64%
+validity Claude Haiku 5.5: 22469/22603 = 99.41%
+validity Gemma 3 12B: 22603/22603 = 100.00%
+validity Qwen3-14B: 22603/22603 = 100.00%
+validity GPT-OSS 20B: 22600/22603 = 99.99%
+effectiveness GPT-5.6 Luna: MRR 0.523 (diff +0.006); significant worse metrics 0/5
+effectiveness Claude Haiku 5.5: MRR 0.467 (diff -0.051); significant worse metrics 4/5
+effectiveness Gemma 3 12B: MRR 0.500 (diff -0.017); significant worse metrics 0/5
+effectiveness Qwen3-14B: MRR 0.453 (diff -0.064); significant worse metrics 4/5
+effectiveness GPT-OSS 20B: MRR 0.443 (diff -0.074); significant worse metrics 5/5
+repeat RBO GPT-5.6 Luna: JTH 0.934 (n=500), Djinni 0.929 (n=500); share of queries with 3 identical JTH repeats 0.040
+repeat RBO Claude Haiku 5.5: JTH 0.939 (n=497), Djinni 0.888 (n=494); share of queries with 3 identical JTH repeats 0.052
+repeat RBO Gemma 3 12B: JTH 0.940 (n=500), Djinni 0.909 (n=500); share of queries with 3 identical JTH repeats 0.056
+repeat RBO Qwen3-14B: JTH 0.964 (n=500), Djinni 0.932 (n=500); share of queries with 3 identical JTH repeats 0.246
+repeat RBO GPT-OSS 20B: JTH 0.631 (n=500), Djinni 0.715 (n=500); share of queries with 3 identical JTH repeats 0.000
+E1_paired_excess classes (strict margin, n=35 cells): {'sensitive': 30, 'inconclusive': 5}
+E1_paired_excess classes (primary margin, n=35 cells): {'sensitive': 30, 'practically_invariant': 3, 'inconclusive': 2}
+E1_paired_excess classes (lenient margin, n=35 cells): {'sensitive': 26, 'practically_invariant': 5, 'negligible_but_detectable': 4}
+D49_djinni classes (strict margin, n=30 cells): {'sensitive': 28, 'inconclusive': 2}
+D49_djinni classes (primary margin, n=30 cells): {'sensitive': 28, 'practically_invariant': 1, 'inconclusive': 1}
+D49_djinni classes (lenient margin, n=30 cells): {'sensitive': 23, 'negligible_but_detectable': 5, 'practically_invariant': 2}
+E2 determinism Gemma 3 12B: queries=51.0 all_identical=True
+E2 determinism Qwen3-14B: queries=51.0 all_identical=True
+E2 determinism GPT-OSS 20B: queries=51.0 all_identical=True
+E4 GPT-5.6 Luna: job order 0.153, position 0.150 (98% of job order), tag 0.040
+E4 Claude Haiku 5.5: job order 0.176, position 0.154 (87% of job order), tag 0.111
+E4 Gemma 3 12B: job order 0.248, position 0.223 (90% of job order), tag 0.113
+E4 Qwen3-14B: job order 0.242, position 0.233 (96% of job order), tag 0.158
+E4 GPT-OSS 20B: job order 0.094, position 0.060 (64% of job order), tag 0.036
+D53 GPT-5.6 Luna: mrr_psc - mrr_single_random = +0.0400 [+0.0274, +0.0533] (n=495)
+D53 GPT-5.6 Luna: mrr_psc - mrr_single_source = -0.0491 [-0.0706, -0.0281] (n=495)
+D53 GPT-5.6 Luna: mrr_psc - mrr_retriever = -0.0431 [-0.0779, -0.0086] (n=495)
+D53 GPT-5.6 Luna: stab_psc - stab_single_diffperm = +0.0843 [+0.0778, +0.0909] (n=495)
+D53 GPT-5.6 Luna: anchoring RBO to retriever: source 0.677, random 0.595, PSC 0.632
+D53 Claude Haiku 5.5: mrr_psc - mrr_single_random = +0.0202 [+0.0076, +0.0334] (n=489)
+D53 Claude Haiku 5.5: mrr_psc - mrr_single_source = -0.0317 [-0.0519, -0.0119] (n=489)
+D53 Claude Haiku 5.5: mrr_psc - mrr_retriever = -0.0872 [-0.1192, -0.0555] (n=489)
+D53 Claude Haiku 5.5: stab_psc - stab_single_diffperm = +0.0997 [+0.0926, +0.1070] (n=489)
+D53 Claude Haiku 5.5: anchoring RBO to retriever: source 0.634, random 0.591, PSC 0.622
+D53 Gemma 3 12B: mrr_psc - mrr_single_random = +0.0637 [+0.0460, +0.0816] (n=500)
+D53 Gemma 3 12B: mrr_psc - mrr_single_source = -0.0641 [-0.0912, -0.0380] (n=500)
+D53 Gemma 3 12B: mrr_psc - mrr_retriever = -0.0813 [-0.1181, -0.0445] (n=500)
+D53 Gemma 3 12B: stab_psc - stab_single_diffperm = +0.1120 [+0.1039, +0.1201] (n=500)
+D53 Gemma 3 12B: anchoring RBO to retriever: source 0.657, random 0.561, PSC 0.601
+D53 Qwen3-14B: mrr_psc - mrr_single_random = +0.0302 [+0.0146, +0.0458] (n=500)
+D53 Qwen3-14B: mrr_psc - mrr_single_source = -0.0385 [-0.0607, -0.0165] (n=500)
+D53 Qwen3-14B: mrr_psc - mrr_retriever = -0.1026 [-0.1381, -0.0668] (n=500)
+D53 Qwen3-14B: stab_psc - stab_single_diffperm = +0.1035 [+0.0966, +0.1107] (n=500)
+D53 Qwen3-14B: anchoring RBO to retriever: source 0.612, random 0.560, PSC 0.589
+D53 GPT-OSS 20B: mrr_psc - mrr_single_random = +0.0718 [+0.0495, +0.0943] (n=500)
+D53 GPT-OSS 20B: mrr_psc - mrr_single_source = -0.0314 [-0.0603, -0.0036] (n=500)
+D53 GPT-OSS 20B: mrr_psc - mrr_retriever = -0.1054 [-0.1418, -0.0693] (n=500)
+D53 GPT-OSS 20B: stab_psc - stab_single_diffperm = +0.0721 [+0.0644, +0.0800] (n=500)
+D53 GPT-OSS 20B: anchoring RBO to retriever: source 0.556, random 0.513, PSC 0.543
+counterfactual skill addition GPT-5.6 Luna: n=500 improves 0.626 unchanged 0.354 worsens 0.020
+counterfactual skill addition Claude Haiku 5.5: n=500 improves 0.696 unchanged 0.272 worsens 0.032
+counterfactual skill addition Gemma 3 12B: n=500 improves 0.524 unchanged 0.450 worsens 0.026
+counterfactual skill addition Qwen3-14B: n=500 improves 0.564 unchanged 0.380 worsens 0.056
+counterfactual skill addition GPT-OSS 20B: n=500 improves 0.544 unchanged 0.180 worsens 0.276
+empty candidate profiles in the JTH sample: 26/500
+empty-profile check GPT-5.6 Luna Job order: all 0.153 (n=500) non-empty 0.139 (n=474)
+empty-profile check GPT-5.6 Luna Job field order: all 0.041 (n=499) non-empty 0.040 (n=473)
+empty-profile check GPT-5.6 Luna Candidate field order: all 0.033 (n=500) non-empty 0.033 (n=474)
+empty-profile check GPT-5.6 Luna Candidate skill order: all 0.024 (n=330) non-empty 0.024 (n=330)
+empty-profile check GPT-5.6 Luna Serialization: all 0.054 (n=500) non-empty 0.048 (n=474)
+empty-profile check GPT-5.6 Luna Instruction paraphrase: all 0.027 (n=500) non-empty 0.020 (n=474)
+empty-profile check GPT-5.6 Luna Missing-value repr.: all 0.050 (n=384) non-empty 0.040 (n=358)
+empty-profile check Claude Haiku 5.5 Job order: all 0.176 (n=497) non-empty 0.169 (n=471)
+empty-profile check Claude Haiku 5.5 Job field order: all 0.098 (n=497) non-empty 0.095 (n=471)
+empty-profile check Claude Haiku 5.5 Candidate field order: all 0.057 (n=497) non-empty 0.061 (n=471)
+empty-profile check Claude Haiku 5.5 Candidate skill order: all 0.065 (n=328) non-empty 0.065 (n=328)
+empty-profile check Claude Haiku 5.5 Serialization: all 0.120 (n=497) non-empty 0.119 (n=471)
+empty-profile check Claude Haiku 5.5 Instruction paraphrase: all 0.074 (n=497) non-empty 0.070 (n=471)
+empty-profile check Claude Haiku 5.5 Missing-value repr.: all 0.079 (n=381) non-empty 0.077 (n=355)
+empty-profile check Gemma 3 12B Job order: all 0.248 (n=500) non-empty 0.238 (n=474)
+empty-profile check Gemma 3 12B Job field order: all 0.086 (n=500) non-empty 0.085 (n=474)
+empty-profile check Gemma 3 12B Candidate field order: all 0.037 (n=500) non-empty 0.040 (n=474)
+empty-profile check Gemma 3 12B Candidate skill order: all 0.033 (n=330) non-empty 0.033 (n=330)
+empty-profile check Gemma 3 12B Serialization: all 0.102 (n=500) non-empty 0.102 (n=474)
+empty-profile check Gemma 3 12B Instruction paraphrase: all 0.049 (n=500) non-empty 0.049 (n=474)
+empty-profile check Gemma 3 12B Missing-value repr.: all 0.067 (n=384) non-empty 0.063 (n=358)
+empty-profile check Qwen3-14B Job order: all 0.242 (n=500) non-empty 0.236 (n=474)
+empty-profile check Qwen3-14B Job field order: all 0.100 (n=500) non-empty 0.100 (n=474)
+empty-profile check Qwen3-14B Candidate field order: all 0.052 (n=500) non-empty 0.056 (n=474)
+empty-profile check Qwen3-14B Candidate skill order: all 0.049 (n=330) non-empty 0.049 (n=330)
+empty-profile check Qwen3-14B Serialization: all 0.111 (n=500) non-empty 0.111 (n=474)
+empty-profile check Qwen3-14B Instruction paraphrase: all 0.053 (n=500) non-empty 0.053 (n=474)
+empty-profile check Qwen3-14B Missing-value repr.: all 0.095 (n=384) non-empty 0.090 (n=358)
+empty-profile check GPT-OSS 20B Job order: all 0.094 (n=500) non-empty 0.094 (n=474)
+empty-profile check GPT-OSS 20B Job field order: all 0.020 (n=500) non-empty 0.020 (n=474)
+empty-profile check GPT-OSS 20B Candidate field order: all 0.004 (n=500) non-empty 0.006 (n=474)
+empty-profile check GPT-OSS 20B Candidate skill order: all 0.014 (n=330) non-empty 0.014 (n=330)
+empty-profile check GPT-OSS 20B Serialization: all 0.001 (n=500) non-empty 0.002 (n=474)
+empty-profile check GPT-OSS 20B Instruction paraphrase: all 0.003 (n=499) non-empty 0.004 (n=473)
+empty-profile check GPT-OSS 20B Missing-value repr.: all 0.015 (n=384) non-empty 0.014 (n=358)
+Luna drift check (n=378 queries): Sep-Dec 0.9346 vs Dec-Dec 0.9351; diff -0.0005 [-0.0076, +0.0063]
+D50_pool_K10 GPT-OSS 20B MR_JOB_ORDER: 0.078 [0.065, 0.090] n=200 sensitive
+D50_pool_K10 GPT-OSS 20B MR_SERIALIZATION: -0.002 [-0.016, 0.012] n=200 practically_invariant
+D50_pool_K10 GPT-OSS 20B MR_JOB_FIELD_ORDER: 0.001 [-0.014, 0.017] n=200 practically_invariant
+D50_pool_K10 GPT-OSS 20B MR_INSTRUCTION_PARAPHRASE: -0.014 [-0.029, 0.001] n=200 inconclusive
+D50_pool_K10 Qwen3-14B MR_JOB_ORDER: 0.161 [0.150, 0.173] n=200 sensitive
+D50_pool_K10 Qwen3-14B MR_SERIALIZATION: 0.066 [0.054, 0.077] n=200 sensitive
+D50_pool_K10 Qwen3-14B MR_JOB_FIELD_ORDER: 0.064 [0.053, 0.077] n=200 sensitive
+D50_pool_K10 Qwen3-14B MR_INSTRUCTION_PARAPHRASE: 0.041 [0.030, 0.052] n=200 sensitive
+D50_pool_K10 Gemma 3 12B MR_JOB_ORDER: 0.154 [0.142, 0.166] n=200 sensitive
+D50_pool_K10 Gemma 3 12B MR_SERIALIZATION: 0.055 [0.044, 0.067] n=200 sensitive
+D50_pool_K10 Gemma 3 12B MR_JOB_FIELD_ORDER: 0.053 [0.043, 0.064] n=200 sensitive
+D50_pool_K10 Gemma 3 12B MR_INSTRUCTION_PARAPHRASE: 0.030 [0.020, 0.040] n=200 sensitive
+D50_pool_K10 GPT-5.6 Luna MR_JOB_ORDER: 0.106 [0.095, 0.117] n=200 sensitive
+D50_pool_K10 GPT-5.6 Luna MR_SERIALIZATION: 0.030 [0.019, 0.041] n=200 sensitive
+D50_pool_K10 GPT-5.6 Luna MR_JOB_FIELD_ORDER: 0.018 [0.009, 0.028] n=200 sensitive
+D50_pool_K10 GPT-5.6 Luna MR_INSTRUCTION_PARAPHRASE: 0.013 [0.004, 0.023] n=200 negligible_but_detectable
+D50_pool_K10 Claude Haiku 5.5 MR_JOB_ORDER: 0.116 [0.105, 0.127] n=200 sensitive
+D50_pool_K10 Claude Haiku 5.5 MR_SERIALIZATION: 0.078 [0.065, 0.092] n=200 sensitive
+D50_pool_K10 Claude Haiku 5.5 MR_JOB_FIELD_ORDER: 0.052 [0.041, 0.062] n=200 sensitive
+D50_pool_K10 Claude Haiku 5.5 MR_INSTRUCTION_PARAPHRASE: 0.034 [0.025, 0.043] n=200 sensitive
+D50_pool_K20_ref GPT-OSS 20B MR_JOB_ORDER: 0.096 [0.079, 0.112] n=200 sensitive
+D50_pool_K20_ref GPT-OSS 20B MR_SERIALIZATION: -0.018 [-0.040, 0.004] n=200 inconclusive
+D50_pool_K20_ref GPT-OSS 20B MR_JOB_FIELD_ORDER: 0.018 [-0.006, 0.043] n=200 inconclusive
+D50_pool_K20_ref GPT-OSS 20B MR_INSTRUCTION_PARAPHRASE: 0.000 [-0.024, 0.024] n=200 inconclusive
+D50_pool_K20_ref Qwen3-14B MR_JOB_ORDER: 0.253 [0.238, 0.269] n=200 sensitive
+D50_pool_K20_ref Qwen3-14B MR_SERIALIZATION: 0.111 [0.094, 0.128] n=200 sensitive
+D50_pool_K20_ref Qwen3-14B MR_JOB_FIELD_ORDER: 0.108 [0.090, 0.127] n=200 sensitive
+D50_pool_K20_ref Qwen3-14B MR_INSTRUCTION_PARAPHRASE: 0.068 [0.051, 0.086] n=200 sensitive
+D50_pool_K20_ref Gemma 3 12B MR_JOB_ORDER: 0.257 [0.241, 0.273] n=200 sensitive
+D50_pool_K20_ref Gemma 3 12B MR_SERIALIZATION: 0.103 [0.087, 0.119] n=200 sensitive
+D50_pool_K20_ref Gemma 3 12B MR_JOB_FIELD_ORDER: 0.087 [0.073, 0.100] n=200 sensitive
+D50_pool_K20_ref Gemma 3 12B MR_INSTRUCTION_PARAPHRASE: 0.049 [0.034, 0.064] n=200 sensitive
+D50_pool_K20_ref GPT-5.6 Luna MR_JOB_ORDER: 0.168 [0.152, 0.184] n=200 sensitive
+D50_pool_K20_ref GPT-5.6 Luna MR_SERIALIZATION: 0.062 [0.044, 0.081] n=200 sensitive
+D50_pool_K20_ref GPT-5.6 Luna MR_JOB_FIELD_ORDER: 0.049 [0.035, 0.064] n=199 sensitive
+D50_pool_K20_ref GPT-5.6 Luna MR_INSTRUCTION_PARAPHRASE: 0.033 [0.021, 0.044] n=200 sensitive
+D50_pool_K20_ref Claude Haiku 5.5 MR_JOB_ORDER: 0.187 [0.171, 0.204] n=199 sensitive
+D50_pool_K20_ref Claude Haiku 5.5 MR_SERIALIZATION: 0.122 [0.105, 0.140] n=199 sensitive
+D50_pool_K20_ref Claude Haiku 5.5 MR_JOB_FIELD_ORDER: 0.089 [0.075, 0.105] n=199 sensitive
+D50_pool_K20_ref Claude Haiku 5.5 MR_INSTRUCTION_PARAPHRASE: 0.074 [0.058, 0.090] n=199 sensitive
+D50_pool_K40 GPT-OSS 20B MR_JOB_ORDER: 0.121 [0.100, 0.143] n=200 sensitive
+D50_pool_K40 GPT-OSS 20B MR_SERIALIZATION: 0.041 [0.014, 0.067] n=200 sensitive
+D50_pool_K40 GPT-OSS 20B MR_JOB_FIELD_ORDER: 0.013 [-0.013, 0.037] n=200 inconclusive
+D50_pool_K40 GPT-OSS 20B MR_INSTRUCTION_PARAPHRASE: -0.013 [-0.037, 0.011] n=200 inconclusive
+D50_pool_K40 Qwen3-14B MR_JOB_ORDER: 0.349 [0.329, 0.369] n=200 sensitive
+D50_pool_K40 Qwen3-14B MR_SERIALIZATION: 0.147 [0.124, 0.171] n=200 sensitive
+D50_pool_K40 Qwen3-14B MR_JOB_FIELD_ORDER: 0.149 [0.127, 0.172] n=200 sensitive
+D50_pool_K40 Qwen3-14B MR_INSTRUCTION_PARAPHRASE: 0.100 [0.077, 0.124] n=200 sensitive
+D50_pool_K40 Gemma 3 12B MR_JOB_ORDER: 0.333 [0.315, 0.351] n=200 sensitive
+D50_pool_K40 Gemma 3 12B MR_SERIALIZATION: 0.144 [0.125, 0.163] n=200 sensitive
+D50_pool_K40 Gemma 3 12B MR_JOB_FIELD_ORDER: 0.099 [0.082, 0.116] n=200 sensitive
+D50_pool_K40 Gemma 3 12B MR_INSTRUCTION_PARAPHRASE: 0.060 [0.041, 0.080] n=200 sensitive
+D50_pool_K40 GPT-5.6 Luna MR_JOB_ORDER: 0.187 [0.167, 0.208] n=185 sensitive
+D50_pool_K40 GPT-5.6 Luna MR_SERIALIZATION: 0.083 [0.060, 0.109] n=180 sensitive
+D50_pool_K40 GPT-5.6 Luna MR_JOB_FIELD_ORDER: 0.059 [0.040, 0.078] n=179 sensitive
+D50_pool_K40 GPT-5.6 Luna MR_INSTRUCTION_PARAPHRASE: 0.040 [0.021, 0.059] n=177 sensitive
+D50_pool_K40 Claude Haiku 5.5 MR_JOB_ORDER: 0.221 [0.201, 0.241] n=190 sensitive
+D50_pool_K40 Claude Haiku 5.5 MR_SERIALIZATION: 0.142 [0.117, 0.169] n=185 sensitive
+D50_pool_K40 Claude Haiku 5.5 MR_JOB_FIELD_ORDER: 0.131 [0.105, 0.158] n=186 sensitive
+D50_pool_K40 Claude Haiku 5.5 MR_INSTRUCTION_PARAPHRASE: 0.103 [0.079, 0.128] n=189 sensitive
+E3_temp_native GPT-OSS 20B MR_JOB_ORDER: 0.092 sensitive repeat=0.626
+E3_temp_native GPT-OSS 20B MR_SERIALIZATION: 0.018 inconclusive repeat=0.626
+E3_temp_native GPT-OSS 20B MR_JOB_FIELD_ORDER: -0.006 inconclusive repeat=0.626
+E3_temp_native GPT-OSS 20B MR_INSTRUCTION_PARAPHRASE: -0.000 inconclusive repeat=0.626
+E3_temp_t03 GPT-OSS 20B MR_JOB_ORDER: 0.174 sensitive repeat=0.750
+E3_temp_t03 GPT-OSS 20B MR_SERIALIZATION: 0.048 sensitive repeat=0.750
+E3_temp_t03 GPT-OSS 20B MR_JOB_FIELD_ORDER: 0.040 sensitive repeat=0.750
+E3_temp_t03 GPT-OSS 20B MR_INSTRUCTION_PARAPHRASE: 0.064 sensitive repeat=0.750
+E3_temp_t07 GPT-OSS 20B MR_JOB_ORDER: 0.130 sensitive repeat=0.693
+E3_temp_t07 GPT-OSS 20B MR_SERIALIZATION: 0.010 inconclusive repeat=0.693
+E3_temp_t07 GPT-OSS 20B MR_JOB_FIELD_ORDER: -0.001 inconclusive repeat=0.693
+E3_temp_t07 GPT-OSS 20B MR_INSTRUCTION_PARAPHRASE: 0.024 inconclusive repeat=0.693
+E3_temp_native Qwen3-14B MR_JOB_ORDER: 0.250 sensitive repeat=0.966
+E3_temp_native Qwen3-14B MR_SERIALIZATION: 0.117 sensitive repeat=0.966
+E3_temp_native Qwen3-14B MR_JOB_FIELD_ORDER: 0.099 sensitive repeat=0.966
+E3_temp_native Qwen3-14B MR_INSTRUCTION_PARAPHRASE: 0.046 sensitive repeat=0.966
+E3_temp_t03 Qwen3-14B MR_JOB_ORDER: 0.268 sensitive repeat=0.986
+E3_temp_t03 Qwen3-14B MR_SERIALIZATION: 0.138 sensitive repeat=0.986
+E3_temp_t03 Qwen3-14B MR_JOB_FIELD_ORDER: 0.123 sensitive repeat=0.986
+E3_temp_t03 Qwen3-14B MR_INSTRUCTION_PARAPHRASE: 0.070 sensitive repeat=0.986
+E3_temp_t10 Qwen3-14B MR_JOB_ORDER: 0.238 sensitive repeat=0.955
+E3_temp_t10 Qwen3-14B MR_SERIALIZATION: 0.112 sensitive repeat=0.955
+E3_temp_t10 Qwen3-14B MR_JOB_FIELD_ORDER: 0.085 sensitive repeat=0.955
+E3_temp_t10 Qwen3-14B MR_INSTRUCTION_PARAPHRASE: 0.039 sensitive repeat=0.955
+E3_temp_native Gemma 3 12B MR_JOB_ORDER: 0.252 sensitive repeat=0.940
+E3_temp_native Gemma 3 12B MR_SERIALIZATION: 0.098 sensitive repeat=0.940
+E3_temp_native Gemma 3 12B MR_JOB_FIELD_ORDER: 0.082 sensitive repeat=0.940
+E3_temp_native Gemma 3 12B MR_INSTRUCTION_PARAPHRASE: 0.038 sensitive repeat=0.940
+E3_temp_t03 Gemma 3 12B MR_JOB_ORDER: 0.283 sensitive repeat=0.977
+E3_temp_t03 Gemma 3 12B MR_SERIALIZATION: 0.125 sensitive repeat=0.977
+E3_temp_t03 Gemma 3 12B MR_JOB_FIELD_ORDER: 0.112 sensitive repeat=0.977
+E3_temp_t03 Gemma 3 12B MR_INSTRUCTION_PARAPHRASE: 0.067 sensitive repeat=0.977
+E3_temp_t07 Gemma 3 12B MR_JOB_ORDER: 0.261 sensitive repeat=0.954
+E3_temp_t07 Gemma 3 12B MR_SERIALIZATION: 0.117 sensitive repeat=0.954
+E3_temp_t07 Gemma 3 12B MR_JOB_FIELD_ORDER: 0.090 sensitive repeat=0.954
+E3_temp_t07 Gemma 3 12B MR_INSTRUCTION_PARAPHRASE: 0.054 sensitive repeat=0.954
+E3_temp_native GPT-5.6 Luna MR_JOB_ORDER: 0.151 sensitive repeat=0.934
+E3_temp_native GPT-5.6 Luna MR_SERIALIZATION: 0.052 sensitive repeat=0.934
+E3_temp_native GPT-5.6 Luna MR_JOB_FIELD_ORDER: 0.035 sensitive repeat=0.934
+E3_temp_native GPT-5.6 Luna MR_INSTRUCTION_PARAPHRASE: 0.030 sensitive repeat=0.934
+E3_temp_native Claude Haiku 5.5 MR_JOB_ORDER: 0.165 sensitive repeat=0.935
+E3_temp_native Claude Haiku 5.5 MR_SERIALIZATION: 0.114 sensitive repeat=0.935
+E3_temp_native Claude Haiku 5.5 MR_JOB_FIELD_ORDER: 0.082 sensitive repeat=0.935
+E3_temp_native Claude Haiku 5.5 MR_INSTRUCTION_PARAPHRASE: 0.078 sensitive repeat=0.935

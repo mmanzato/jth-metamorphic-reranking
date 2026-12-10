@@ -53,3 +53,16 @@ artifacts/*/*
 
 # --- Notebooks scratch outputs ---
 notebooks/*.html
+
+# --- Not published: earlier drafts, reviews and paper build outputs ---
+decision 1/
+paper/*
+!paper/jbcs/
+paper/jbcs/*.pdf
+paper/jbcs/*.log
+paper/jbcs/*.aux
+paper/jbcs/*.bbl
+paper/jbcs/*.blg
+paper/jbcs/*.xdv
+paper/jbcs/*.out
+!paper/jbcs/figures/*.pdf
