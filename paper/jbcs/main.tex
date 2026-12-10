@@ -60,7 +60,7 @@ Instituto de Ciências Matemáticas e de Computação, Universidade de São Paul
 
 \begin{abstract}
 \textbf{Abstract.~}
-Large language models (LLMs) are increasingly used to re-rank the candidates produced by a first-stage recommender, but the ranking they return can change when the same information is presented differently. We study this sensitivity for listwise job re-ranking with metamorphic testing. Seven presentation transformations, which reorder jobs, fields, or skills, change the serialization, paraphrase the instruction, or change how missing values are written, are applied to the same ranking problem. Their effect is measured by a paired, repeat-adjusted estimand: the drop in Rank-Biased Overlap relative to exact repetitions of the unchanged prompt. Each model--transformation pair is classified as sensitive, practically invariant, or inconclusive with a difference test and an equivalence (TOST) test whose margin was fixed before the experiments. We evaluate five LLMs (two API models and three open-weight local models) on two job datasets, JTH and Djinni, with about 134 thousand ranking requests. Sensitivity is the rule: 30 of 35 model--transformation pairs on JTH and 28 of 30 on Djinni are sensitive, and job order has the largest effect in every model on JTH. A position-versus-identifier decomposition attributes most of the job-order effect to display position, although the temporary job identifiers also matter. Sensitivity grows with the size of the candidate pool, and it is larger under greedy decoding, because sampling noise can mask it: the model that looked most robust at its native temperature is the most sensitive at temperature zero. Permutation self-consistency improves stability and effectiveness over a single arbitrarily ordered prompt, but no configuration outperforms the first-stage retriever. We release code, prompts and rankings.
+Large language models (LLMs) are increasingly used to re-rank the candidates produced by a first-stage recommender, but the ranking they return can change when the same information is presented differently. We study this sensitivity for listwise job re-ranking with metamorphic testing. Seven presentation transformations, which reorder jobs, fields, or skills, change the serialization, paraphrase the instruction, or change how missing values are written, are applied to the same ranking problem. Their effect is measured by a paired, repeat-adjusted estimator: the drop in Rank-Biased Overlap relative to exact repetitions of the unchanged prompt. Each model--transformation pair is classified as sensitive, practically invariant, or inconclusive with a difference test and an equivalence (TOST) test whose margin was fixed before the experiments. We evaluate five LLMs (two API models and three open-weight local models) on two job datasets, JTH and Djinni, with about 134 thousand ranking requests. Sensitivity is the rule: 30 of 35 model--transformation pairs on JTH and 28 of 30 on Djinni are sensitive, and job order has the largest effect in every model on JTH. A position-versus-identifier decomposition attributes most of the job-order effect to display position, although the temporary job identifiers also matter. Sensitivity grows with the size of the candidate pool, and it is larger under greedy decoding, because sampling noise can mask it: the model that looked most robust at its native temperature is the most sensitive at temperature zero. Permutation self-consistency improves stability and effectiveness over a single arbitrarily ordered prompt, but no configuration outperforms the first-stage retriever. We release code, prompts and rankings.
 \end{abstract}
 
 \begin{keywords}
@@ -82,7 +82,7 @@ Metamorphic testing \citep{chen1998metamorphic,segura2016survey} offers a natura
 This paper addresses both obstacles and uses the resulting protocol to characterize five LLM re-rankers in two job-recommendation datasets. Our contributions are:
 
 \begin{enumerate}
-    \item \textbf{A repeat-adjusted, paired sensitivity estimand with a three-way verdict.} For each query, the agreement between the original and the transformed ranking is compared with the agreement among exact repetitions of the original prompt. Each model--transformation pair is then classified as \emph{sensitive}, \emph{practically invariant} or \emph{inconclusive} by combining a difference test with a two one-sided tests (TOST) equivalence procedure whose margin is anchored to an interpretable rank swap and was fixed before the experiments (Section~\ref{sec:method}).
+    \item \textbf{A repeat-adjusted, paired sensitivity estimator with a three-way verdict.} For each query, the agreement between the original and the transformed ranking is compared with the agreement among exact repetitions of the original prompt. Each model--transformation pair is then classified as \emph{sensitive}, \emph{practically invariant} or \emph{inconclusive} by combining a difference test with a two one-sided tests (TOST) equivalence procedure whose margin is anchored to an interpretable rank swap and was fixed before the experiments (Section~\ref{sec:method}).
     \item \textbf{A two-dataset, five-model study.} We evaluate two API-served and three locally deployed open-weight LLMs on JTH, a job-recommendation dataset with application records, and on Djinni, a corpus of free-text CVs and job postings, under seven presentation transformations (Sections~\ref{sec:setup}--\ref{sec:results}).
     \item \textbf{Analyses of what drives the sensitivity.} A $2\times2$ design separates the effect of a job's display position from the effect of its temporary identifier; greedy decoding and a temperature sweep show how sampling noise interacts with measured sensitivity; and the candidate-pool size is varied from 10 to 40 jobs.
     \item \textbf{A mitigation evaluated through the same lens.} We measure what permutation self-consistency \citep{tang2024found} buys in stability and costs in effectiveness, and show that comparing it with a single prompt in retriever order overstates its cost, because a single prompt in that order inherits part of the retriever's ranking through position bias.
@@ -90,7 +90,7 @@ This paper addresses both obstacles and uses the resulting protocol to character
 
 The main findings are that presentation sensitivity is pervasive and practically relevant, that job order is the largest single source in every model on JTH, that the sensitivity is driven mainly by display position, and that, under stochastic decoding, high sampling noise can hide sensitivity rather than reveal robustness. No LLM configuration in our study improves on the first-stage retriever.
 
-The remainder of the paper is organized as follows. Section~\ref{sec:related} reviews related work. Section~\ref{sec:method} defines the task, the transformations, the estimand and the statistical protocol. Section~\ref{sec:setup} describes datasets, models and experiments. Section~\ref{sec:results} reports the results, Section~\ref{sec:discussion} discusses their implications and threats to validity, and Section~\ref{sec:conclusion} concludes.
+The remainder of the paper is organized as follows. Section~\ref{sec:related} reviews related work. Section~\ref{sec:method} defines the task, the transformations, the estimator and the statistical protocol. Section~\ref{sec:setup} describes datasets, models and experiments. Section~\ref{sec:results} reports the results, Section~\ref{sec:discussion} discusses their implications and threats to validity, and Section~\ref{sec:conclusion} concludes.
 
 % =====================================================================
 \section{Related Work}
@@ -112,7 +112,7 @@ Job recommendation depends on how qualifications and requirements are represente
 \section{Method}
 \label{sec:method}
 
-Figure~\ref{fig:pipeline} summarizes the protocol. This section defines the ranking task, the transformations, the estimand and the statistical procedure; Section~\ref{sec:setup} instantiates them.
+Figure~\ref{fig:pipeline} summarizes the protocol. This section defines the ranking task, the transformations, the estimator and the statistical procedure; Section~\ref{sec:setup} instantiates them.
 
 \begin{figure*}[t]
 \centering
@@ -124,7 +124,7 @@ Figure~\ref{fig:pipeline} summarizes the protocol. This section defines the rank
 \node[stage] (ret) {\textbf{First-stage retriever}\\top-$K$ jobs per candidate\\($K=20$; 10/40 in RQ4)};
 \node[stage, right=0.55cm of ret] (src) {\textbf{SOURCE prompt}\\candidate + $K$ jobs\\(tags J01\ldots J$K$, retriever order)};
 \node[stage, right=0.55cm of src] (llm) {\textbf{Listwise LLM}\\one generation returns\\a full ranking};
-\node[stage, right=0.55cm of llm] (est) {\textbf{Estimand}\\$\delta(q)=\mathrm{RBO}_{\mathrm{rep}}(q)-\mathrm{RBO}_r(q)$\\$\Delta=$ mean over queries};
+\node[stage, right=0.55cm of llm] (est) {\textbf{Estimator}\\$\delta(q)=\mathrm{RBO}_{\mathrm{rep}}(q)-\mathrm{RBO}_r(q)$\\$\Delta=$ mean over queries};
 \node[stage, right=0.55cm of est] (ver) {\textbf{Verdict}\\difference test + TOST\\sensitive / invariant /\\inconclusive};
 \draw[arr] (ret) -- (src); \draw[arr] (src) -- (llm); \draw[arr] (llm) -- (est); \draw[arr] (est) -- (ver);
 \coordinate (mid) at ($(src.south)!0.5!(llm.south)$);
@@ -173,8 +173,8 @@ Two transformations deserve comment. \emph{Missing-value representation} adds a 
 \paragraph{Counterfactual skill addition.}
 As a separate check that is not part of the invariance analysis, we add one skill to the candidate profile and record how a fixed counterfactual job moves. The job is the first job in \emph{retriever} order whose skills include one that the candidate lacks, and the added skill is that missing skill. The relevance label is never read: the counterfactual job coincides with the held-out target job in only 17.4\% of the queries. A reliable ranker should not move this job down after the candidate gains a skill the job asks for. This check changes the evidence, so it is reported separately from the transformations above.
 
-\subsection{Repeat-adjusted sensitivity estimand}
-\label{sec:estimand}
+\subsection{Repeat-adjusted sensitivity estimator}
+\label{sec:estimator}
 
 Ranking agreement is measured with Rank-Biased Overlap \citep{webber2010similarity} with persistence $p=0.9$, which weights agreement at the top of the list more heavily and equals 1 only for identical rankings. For every query, model and dataset, the SOURCE prompt is run three times, giving rankings $s_1,s_2,s_3$, and every transformed prompt is run once. For a query $q$ and transformation $r$ with variants $v_1,\dots,v_{n_r}$ ($n_r=3$ for job order, 1 otherwise), we define
 \begin{align}
@@ -276,7 +276,7 @@ Model & JTH (E1, E4, E6) & Djinni (E1) & Pool size ($K=10$, 40) \\
 \end{tabular}
 \end{table*}
 
-\paragraph{Pre-specification.} The estimand, the margins, the experiments, the subsets and the classification rules of E1--E6, Djinni and the pool-size study were recorded in a versioned decision log before the corresponding results were analyzed. Analyses added afterwards are labeled exploratory in the text.
+\paragraph{Pre-specification.} The estimator, the margins, the experiments, the subsets and the classification rules of E1--E6, Djinni and the pool-size study were recorded in a versioned decision log before the corresponding results were analyzed. Analyses added afterwards are labeled exploratory in the text.
 
 % =====================================================================
 \section{Results}
@@ -374,7 +374,7 @@ Transformation & nat. & $T{=}0$ & nat. & $T{=}0$ & nat. & $T{=}0$ \\
 \end{tabular}
 \end{table}
 
-The change is dramatic for GPT-OSS~20B. At its native temperature, it is the least sensitive model and the only one with invariant transformations; at $T=0$, it becomes the most sensitive model on every transformation (job order 0.449, serialization 0.294, paraphrase 0.283). Figure~\ref{fig:temp} shows the mechanism. For Gemma and Qwen, whose repeat agreement stays above 0.94 at every temperature, $\Delta$ declines only gently as the temperature rises. For GPT-OSS, repeat agreement is low even at $T=0.3$ (0.750) and falls to 0.626 at $T=1.0$, close to the 0.439 expected between unrelated rankings; its $\Delta$ for the non-order transformations collapses into the equivalence band between $T=0.3$ and $T=0.7$. When repeated outputs are already nearly unrelated, a transformation cannot reduce agreement much further. The apparent robustness of GPT-OSS at its native temperature is therefore a ceiling effect of sampling noise, not insensitivity to presentation: noise \emph{masks} sensitivity. The repeat-adjusted estimand handles noise correctly in the sense that it does not attribute noise to the transformation, but a small $\Delta$ is only informative when the repeat baseline leaves room for a change.
+The change is dramatic for GPT-OSS~20B. At its native temperature, it is the least sensitive model and the only one with invariant transformations; at $T=0$, it becomes the most sensitive model on every transformation (job order 0.449, serialization 0.294, paraphrase 0.283). Figure~\ref{fig:temp} shows the mechanism. For Gemma and Qwen, whose repeat agreement stays above 0.94 at every temperature, $\Delta$ declines only gently as the temperature rises. For GPT-OSS, repeat agreement is low even at $T=0.3$ (0.750) and falls to 0.626 at $T=1.0$, close to the 0.439 expected between unrelated rankings; its $\Delta$ for the non-order transformations collapses into the equivalence band between $T=0.3$ and $T=0.7$. When repeated outputs are already nearly unrelated, a transformation cannot reduce agreement much further. The apparent robustness of GPT-OSS at its native temperature is therefore a ceiling effect of sampling noise, not insensitivity to presentation: noise \emph{masks} sensitivity. The repeat-adjusted estimator handles noise correctly in the sense that it does not attribute noise to the transformation, but a small $\Delta$ is only informative when the repeat baseline leaves room for a change.
 
 \begin{figure*}[t]
 \centering
@@ -467,7 +467,7 @@ Model & $n$ & Up & Unchanged & Down \\
 
 \paragraph{Effectiveness claims need presentation controls.} A single prompt in retriever order looked competitive with the retriever for two models, but part of that quality is inherited from the input order. Under a random order, every model loses MRR; PSC recovers part of the loss and adds stability; no configuration beats the retriever. For practitioners, this suggests evaluating LLM re-rankers under several presentations, reporting the spread, and comparing mitigations with the presentation-randomized baseline they are meant to fix.
 
-\paragraph{Novelty with respect to prior work.} Order sensitivity of LLM rankers is known \citep{tang2024found,hou2024zeroshot,bito2026onepass}. What this study adds is a protocol that makes such statements testable for stochastic models: a paired, repeat-adjusted estimand, equivalence testing with a pre-specified margin, and a decomposition of order effects. Applying it shows that the problem extends well beyond candidate order, replicates across datasets, scales with pool size, and can be hidden by decoding noise.
+\paragraph{Novelty with respect to prior work.} Order sensitivity of LLM rankers is known \citep{tang2024found,hou2024zeroshot,bito2026onepass}. What this study adds is a protocol that makes such statements testable for stochastic models: a paired, repeat-adjusted estimator, equivalence testing with a pre-specified margin, and a decomposition of order effects. Applying it shows that the problem extends well beyond candidate order, replicates across datasets, scales with pool size, and can be hidden by decoding noise.
 
 \subsection{Threats to validity}
 \label{sec:threats}
@@ -484,7 +484,7 @@ Model & $n$ & Up & Unchanged & Down \\
 \section{Conclusion}
 \label{sec:conclusion}
 
-We proposed a repeat-adjusted metamorphic protocol for LLM re-rankers, combining a paired estimand of excess sensitivity with difference and equivalence tests, and applied it to five LLMs on two job-recommendation datasets. Presentation sensitivity is pervasive: across four of the five models, every one of seven presentation transformations changed rankings beyond repeat variability on both datasets, and job order, driven mostly by display position but also by the identifiers attached to the jobs, was the largest source in every model on JTH. Sensitivity grows with the size of the candidate pool and is larger under greedy decoding, where it can no longer be masked by sampling noise. Permutation self-consistency improves both stability and effectiveness relative to an arbitrary presentation, but no configuration surpassed the first-stage retriever.
+We proposed a repeat-adjusted metamorphic protocol for LLM re-rankers, combining a paired estimator of excess sensitivity with difference and equivalence tests, and applied it to five LLMs on two job-recommendation datasets. Presentation sensitivity is pervasive: across four of the five models, every one of seven presentation transformations changed rankings beyond repeat variability on both datasets, and job order, driven mostly by display position but also by the identifiers attached to the jobs, was the largest source in every model on JTH. Sensitivity grows with the size of the candidate pool and is larger under greedy decoding, where it can no longer be masked by sampling noise. Permutation self-consistency improves both stability and effectiveness relative to an arbitrary presentation, but no configuration surpassed the first-stage retriever.
 
 Future work includes extending the protocol to pointwise and pairwise re-rankers and to other recommendation domains, independently randomized permutations per query, mitigations that address the identifier channel as well as position, and a design that estimates PSC sensitivity to non-order transformations against a matched repeat baseline.
 
