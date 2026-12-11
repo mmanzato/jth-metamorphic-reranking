@@ -209,6 +209,8 @@ Effectiveness is measured against the held-out target job with HitRate@$\{1,5,10
 \subsection{Research questions}
 \label{sec:rqs}
 
+The experiments are organized around five research questions, which move from whether LLM re-ranking is useful, to how sensitive it is to presentation, to what explains that sensitivity and how it can be reduced.
+
 \begin{itemize}
 \item \textbf{RQ1 (Effectiveness).} Does listwise LLM re-ranking improve on the first-stage retriever?
 \item \textbf{RQ2 (Sensitivity).} Which presentation transformations change the ranking beyond repeat variability, which are practically invariant, and do the answers carry over to a second dataset?
@@ -216,6 +218,8 @@ Effectiveness is measured against the held-out target job with HitRate@$\{1,5,10
 \item \textbf{RQ4 (Order effects).} Is job-order sensitivity driven by display position or by identifiers, and how does it change with the size of the candidate pool?
 \item \textbf{RQ5 (Mitigation).} How much does permutation self-consistency reduce instability, and at what cost in effectiveness?
 \end{itemize}
+
+The questions differ in what they measure and in the reference they use. RQ1 concerns effectiveness: it compares the SOURCE ranking with the retriever against the held-out relevant job, and it gives context for the other questions, since a model that does not improve on the retriever can still be stable, and vice versa. RQ2 is the core question: it measures excess sensitivity with respect to exact repetitions, under each model's native decoding, and checks whether the conclusions replicate on a second dataset. RQ3 and RQ4 examine the conditions behind RQ2: RQ3 varies the decoding temperature, which changes the repeat baseline itself, and RQ4 decomposes the largest effect, job order, into position and identifier and varies the number of jobs in the prompt. Finally, RQ5 moves from measurement to intervention: it uses the same repeat-based stability measure to evaluate a mitigation, and it is the only question in which stability and effectiveness are traded off against each other.
 
 \subsection{Datasets and first-stage retrieval}
 \label{sec:data}
