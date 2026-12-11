@@ -255,6 +255,8 @@ GPT-OSS 20B & Local MLX, MXFP4-Q8; reasoning effort low; constrained decoding; $
 \subsection{Experiments}
 \label{sec:exp}
 
+This section describes the experiments that answer the research questions. Each experiment applies the protocol of Section~\ref{sec:method} under a specific set of conditions: E1 measures sensitivity under native decoding on both datasets, E2 and E3 vary the decoding temperature, E4 and the pool-size study examine job order, and E6 evaluates permutation self-consistency. RQ1 needs no dedicated experiment, since it uses the SOURCE rankings collected in E1. The section closes with the validity of the model outputs and with the pre-specification of the analyses.
+
 \paragraph{E1: sensitivity (RQ2).} For every model and dataset, the SOURCE prompt of each of the 500 queries is run three times and every applicable transformed prompt once. On JTH this amounts to 1{,}500 SOURCE and 4{,}714 transformed requests per model, including the counterfactual check; on Djinni, to 1{,}500 and 3{,}889.
 
 \paragraph{E2 and E3: decoding (RQ3).} For the three local models, the complete JTH design is repeated under greedy decoding ($T=0$); determinism is verified on 51 queries with three repetitions each. A temperature sweep over $T\in\{0,0.3,0.7,1.0\}$ is run on a fixed subset of 100 queries with the job-order, serialization, job-field-order and paraphrase transformations, changing only the temperature.
