@@ -2452,3 +2452,9 @@ call (−0.031 … −0.064 MRR) and below the retriever itself (−0.043 … �
 configuration beats the retriever's MRR (0.517–0.521), the best being GPT-5.6 Luna's
 SOURCE call (0.526; minus retriever +0.006, 95% CI [−0.023, +0.036]). Status: exploratory; it informs the discussion of
 E6 and must be labeled post hoc in the manuscript.
+
+## Note — experiment labels in the JBCS manuscript (2026-12-11)
+
+The manuscript labels the pool-size study (D50) as **E5**. In this log, "E5" refers to the
+blind-monotonicity experiment that was dropped in D48; it was never run. All other labels
+(E1–E4, E6) are the same in the log, the scripts and the manuscript.
