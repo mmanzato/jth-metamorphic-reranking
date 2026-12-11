@@ -230,8 +230,6 @@ We evaluate re-ranking only on queries whose held-out target job is naturally re
 
 \paragraph{Djinni.} The Djinni recruitment dataset \citep{drushchak2024djinni} (English subsets, MIT license) contains 210{,}250 anonymized candidate profiles and 141{,}897 job postings from the Ukrainian IT market. It has no application records, so it supports a sensitivity-only replication: there is no target job, hence no effectiveness analysis and no counterfactual check. We sampled 500 candidates stratified by primary technology, built pools of the 20 most similar postings by TF-IDF cosine similarity between candidate and job text, and rendered five fields per side (position, main technology, experience, English level and a free-text summary truncated at 400 characters). Djinni prompts are therefore about three times longer than JTH prompts and dominated by free text, a deliberate contrast with the short structured fields of JTH. All transformations except candidate skill order (Djinni has no skill list) apply.
 
-\paragraph{Datasets considered and discarded.} The RecSys Challenge 2016 data \citep{abel2016recsys} were discarded because users and items are described by anonymized numeric identifiers, which leaves nothing to put in a prompt. A CareerBuilder file that we could obtain contains job listings only, and the LinkedIn collections we found are scraped postings without candidates, whose platform terms prohibit scraping; neither supports candidate--job ranking.
-
 \subsection{Models}
 \label{sec:models}
 
