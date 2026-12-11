@@ -255,7 +255,7 @@ GPT-OSS 20B & Local MLX, MXFP4-Q8; reasoning effort low; constrained decoding; $
 \subsection{Experiments}
 \label{sec:exp}
 
-This section describes the experiments that answer the research questions. Each experiment applies the protocol of Section~\ref{sec:method} under a specific set of conditions: E1 measures sensitivity under native decoding on both datasets, E2 and E3 vary the decoding temperature, E4 and the pool-size study examine job order, and E6 evaluates permutation self-consistency. RQ1 needs no dedicated experiment, since it uses the SOURCE rankings collected in E1. The section closes with the validity of the model outputs and with the pre-specification of the analyses.
+This section describes the experiments that answer the research questions. Each experiment applies the protocol of Section~\ref{sec:method} under a specific set of conditions: E1 measures sensitivity under native decoding on both datasets, E2 and E3 vary the decoding temperature, E4 and E5 examine job order, and E6 evaluates permutation self-consistency. RQ1 needs no dedicated experiment, since it uses the SOURCE rankings collected in E1. The section closes with the validity of the model outputs and with the pre-specification of the analyses.
 
 \paragraph{E1: sensitivity (RQ2).} For every model and dataset, the SOURCE prompt of each of the 500 queries is run three times and every applicable transformed prompt once. On JTH this amounts to 1{,}500 SOURCE and 4{,}714 transformed requests per model, including the counterfactual check; on Djinni, to 1{,}500 and 3{,}889.
 
@@ -263,11 +263,11 @@ This section describes the experiments that answer the research questions. Each 
 
 \paragraph{E4: position versus identifier (RQ4).} The three relations of Section~\ref{sec:mrs} are run on all 500 JTH queries with the same permutation seeds as job order. With $\Delta_{\mathrm{JO}}$, $\Delta_{\mathrm{FX}}$ and $\Delta_{\mathrm{ID}}$ the excess sensitivities to job order, job order with fixed identifiers, and identifier permutation, the position effect is $\Delta_{\mathrm{FX}}$, the identifier effect is $\Delta_{\mathrm{ID}}$, and the interaction is $\Delta_{\mathrm{JO}}-\Delta_{\mathrm{FX}}-\Delta_{\mathrm{ID}}$ (zero if the two effects add up).
 
-\paragraph{Pool size (RQ4).} On a fixed subset of 200 JTH queries, pools of $K=10$ (the first 10 retrieved jobs) and $K=40$ (the retriever's top 40, whose first 20 are the original pool) are run with repetitions and the job-order, serialization, job-field-order and paraphrase transformations; $K=20$ uses the E1 results for the same queries.
+\paragraph{E5: pool size (RQ4).} On a fixed subset of 200 JTH queries, pools of $K=10$ (the first 10 retrieved jobs) and $K=40$ (the retriever's top 40, whose first 20 are the original pool) are run with repetitions and the job-order, serialization, job-field-order and paraphrase transformations; $K=20$ uses the E1 results for the same queries.
 
 \paragraph{E6: permutation self-consistency (RQ5).} PSC aggregates $k=4$ rankings of the same problem obtained under different job orders with a Borda count \citep{tang2024found}. Aggregate A combines SOURCE (first run) with the three job-order permutations of E1; aggregate B combines the second SOURCE run with three new permutations (seeds 404/505/606). The stability of PSC is $\mathrm{RBO}(A,B)$, two independent PSC rankings whose presentations differ. We compare it with the stability of a single prompt under the same condition, namely the RBO between two single runs with \emph{different} random orders, and we compare effectiveness with the retriever, with a single prompt in SOURCE order, and with a single prompt in a random order. These like-for-like baselines were added after inspecting the pre-specified E6 contrasts, which compared PSC with repetitions of an \emph{identical} prompt and are biased by construction (Section~\ref{sec:threats}); they are reported as exploratory.
 
-\paragraph{Validity of outputs.} Table~\ref{tab:validity} reports structural validity over all requests of E1, E4, E6 and the pool-size runs. Across the three experiment sets, the API models returned 98.4--99.9\% valid rankings, the lowest rates occurring with 40-job pools, and the constrained local models 99.97--100\%. In total, the study comprises 113{,}015 requests in these sets plus 21{,}348 decoding requests (E2 and E3).
+\paragraph{Validity of outputs.} Table~\ref{tab:validity} reports structural validity over all requests of E1, E4, E5 and E6. Across the three experiment sets, the API models returned 98.4--99.9\% valid rankings, the lowest rates occurring with 40-job pools, and the constrained local models 99.97--100\%. In total, the study comprises 113{,}015 requests in these sets plus 21{,}348 decoding requests (E2 and E3).
 
 \begin{table*}[t]
 \centering
@@ -276,14 +276,14 @@ This section describes the experiments that answer the research questions. Each 
 \small
 \begin{tabular}{@{}lccc@{}}
 \toprule
-Model & JTH (E1, E4, E6) & Djinni (E1) & Pool size ($K=10$, 40) \\
+Model & JTH (E1, E4, E6) & Djinni (E1) & Pool size, E5 ($K=10$, 40) \\
 \midrule
 \tabinput{tables/validity.tex}
 \bottomrule
 \end{tabular}
 \end{table*}
 
-\paragraph{Pre-specification.} The estimator, the margins, the experiments, the subsets and the classification rules of E1--E6, Djinni and the pool-size study were recorded in a versioned decision log before the corresponding results were analyzed. Analyses added afterwards are labeled exploratory in the text.
+\paragraph{Pre-specification.} The estimator, the margins, the experiments, the subsets and the classification rules of E1--E6 and of the Djinni replication were recorded in a versioned decision log before the corresponding results were analyzed. Analyses added afterwards are labeled exploratory in the text.
 
 % =====================================================================
 \section{Results}
@@ -410,7 +410,7 @@ Model & Job order & Position effect & Identifier effect & Interaction & Neutral 
 \end{tabular}
 \end{table*}
 
-\paragraph{Pool size.} Figure~\ref{fig:pool} shows that job-order sensitivity grows with the pool for every model. From $K=10$ to $K=40$, it rises from 0.106 to 0.187 for GPT-5.6 Luna, from 0.116 to 0.221 for Claude Haiku 5.5, and from 0.15--0.16 to 0.33--0.35 for Gemma and Qwen. The other transformations follow the same pattern for the low-noise models, so the fixed top-20 setting of most of our experiments understates the sensitivity of longer lists. For GPT-OSS~20B, the non-order transformations stay inside or near the equivalence band, consistent with the noise ceiling of Section~\ref{sec:rq3}: its repeat agreement falls to 0.510 at $K=40$.
+\paragraph{Pool size (E5).} Figure~\ref{fig:pool} shows that job-order sensitivity grows with the pool for every model. From $K=10$ to $K=40$, it rises from 0.106 to 0.187 for GPT-5.6 Luna, from 0.116 to 0.221 for Claude Haiku 5.5, and from 0.15--0.16 to 0.33--0.35 for Gemma and Qwen. The other transformations follow the same pattern for the low-noise models, so the fixed top-20 setting of most of our experiments understates the sensitivity of longer lists. For GPT-OSS~20B, the non-order transformations stay inside or near the equivalence band, consistent with the noise ceiling of Section~\ref{sec:rq3}: its repeat agreement falls to 0.510 at $K=40$.
 
 \begin{figure*}[t]
 \centering
