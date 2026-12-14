@@ -375,7 +375,7 @@ We also checked whether the candidates with no professional information influenc
 \subsection{RQ3: Decoding}
 \label{sec:rq3}
 
-Under greedy decoding, the three local models are deterministic: all 51 checked queries return three identical rankings, so the repeat baseline is 1 and $\Delta_r=1-\mathrm{RBO}_r$ isolates the effect of the transformation. Table~\ref{tab:e2} shows that every transformation remains sensitive for every local model at $T=0$, and that $\Delta$ is larger than at the native temperature in every case.
+We now ask whether the sensitivity measured in RQ2 depends on how the models sample their outputs, by comparing their native temperature with greedy decoding and a range of temperatures. Under greedy decoding, the three local models are deterministic: all 51 checked queries return three identical rankings, so the repeat baseline is 1 and $\Delta_r=1-\mathrm{RBO}_r$ isolates the effect of the transformation. Table~\ref{tab:e2} shows that every transformation remains sensitive for every local model at $T=0$, and that $\Delta$ is larger than at the native temperature in every case.
 
 \begin{table}[t]
 \caption{JTH excess sensitivity at the native temperature (nat.) and under greedy decoding ($T{=}0$). All $T{=}0$ entries are sensitive.}
