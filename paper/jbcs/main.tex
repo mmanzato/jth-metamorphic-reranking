@@ -127,10 +127,10 @@ Figure~\ref{fig:pipeline} gives an overview of the evaluation protocol. For each
   stage/.style={box, minimum height=1.25cm, text width=2.6cm},
   arr/.style={-{Stealth[length=2mm]}, black!70, thick}]
 \node[stage] (ret) {\textbf{First-stage retriever}\\top-$K$ jobs per candidate\\($K=20$; 10/40 in RQ4)};
-\node[stage, right=0.55cm of ret] (src) {\textbf{SOURCE prompt}\\candidate + $K$ jobs\\(tags J01\ldots J$K$, retriever order)};
-\node[stage, right=0.55cm of src] (llm) {\textbf{Listwise LLM}\\one generation returns\\a full ranking};
-\node[stage, right=0.55cm of llm] (est) {\textbf{Estimator}\\$\delta(q)=\mathrm{RBO}_{\mathrm{rep}}(q)-\mathrm{RBO}_r(q)$\\$\Delta=$ mean over queries};
-\node[stage, right=0.55cm of est] (ver) {\textbf{Verdict}\\difference test + TOST\\sensitive / invariant /\\inconclusive};
+\node[stage, right=0.45cm of ret] (src) {\textbf{SOURCE prompt}\\candidate + $K$ jobs\\(tags J01\ldots J$K$, retriever order)};
+\node[stage, right=0.45cm of src] (llm) {\textbf{Listwise LLM}\\one generation returns\\a full ranking};
+\node[stage, right=0.45cm of llm] (est) {\textbf{Estimator}\\$\delta(q)=\mathrm{RBO}_{\mathrm{rep}}(q)-\mathrm{RBO}_r(q)$\\$\Delta=$ mean over queries};
+\node[stage, right=0.45cm of est] (ver) {\textbf{Verdict}\\difference test + TOST\\sensitive / invariant /\\inconclusive};
 \draw[arr] (ret) -- (src); \draw[arr] (src) -- (llm); \draw[arr] (llm) -- (est); \draw[arr] (est) -- (ver);
 \coordinate (mid) at ($(src.south)!0.5!(llm.south)$);
 \node[box, below=0.5cm of mid, text width=6.3cm] (tr) {\textbf{Variants of the same problem}\\ exact repeats ($\times3$) $\cdot$ 7 presentation transformations $\cdot$ position/identifier $2\times2$ (E4) $\cdot$ PSC presentations (E6) $\cdot$ counterfactual skill addition};
@@ -456,7 +456,7 @@ Model & Retriever & Single, SOURCE & Single, random & PSC & Gain & Single & PSC 
 \end{tabular}
 \end{table*}
 
-The gap between the two single-prompt baselines is the key to reading these results. Rankings produced from the SOURCE order resemble the retriever's ranking more than rankings produced from a random order: for GPT-5.6 Luna, the RBO with the retriever order is 0.677 from SOURCE and 0.595 from a random order, and the same pattern holds for every model. Because the LLM partly preserves whatever order it is given, a single SOURCE prompt inherits part of the retriever's ranking quality, and its effectiveness is not a property of the LLM alone. Measured against the condition it is designed for, an arbitrary presentation, PSC helps on both axes; measured against the retriever, no configuration in our study helps. PSC multiplies the inference cost by $k$.
+The gap between the two single-prompt baselines is the key to reading these results. As shown in Section~\ref{sec:rq1}, rankings produced from the SOURCE order stay closer to the retriever's ranking than rankings produced from a random order, so a single SOURCE prompt inherits part of the retriever's ranking quality, and its effectiveness is not a property of the LLM alone. Measured against the condition it is designed for, an arbitrary presentation, PSC helps on both axes; measured against the retriever, no configuration in our study helps. PSC multiplies the inference cost by $k$.
 
 \rqanswer{RQ5}{Permutation self-consistency makes rankings more stable and more accurate than a single prompt in random order, at $k$ times the inference cost. It does not reach the effectiveness of the retriever or of a single prompt in retriever order, whose advantage comes from the order itself.}
 
