@@ -407,7 +407,7 @@ The change is dramatic for GPT-OSS~20B. At its native temperature, it is the lea
 \subsection{RQ4: What drives job-order sensitivity}
 \label{sec:rq4}
 
-\paragraph{Position versus identifier.} Table~\ref{tab:e4} decomposes the job-order effect. Moving jobs while each keeps its identifier (the position effect) reproduces 87--98\% of the full job-order effect for the four low-noise models and 64\% for GPT-OSS~20B. Permuting the identifiers while the order stays fixed also changes rankings, by 0.036--0.158, so the identifier is not neutral. The interaction is negative for four models: the two effects overlap rather than add up, and once the jobs move, changing their identifiers adds little. Replacing the ordinal identifiers by neutral codes, without moving any job, has about the same effect as permuting the identifiers. For the four low-noise models, any relabeling therefore changes the ranking, irrespective of whether the new labels carry ordinal information. For GPT-OSS~20B, neutral codes are practically invariant.
+Since job order is the largest source of sensitivity, RQ4 asks what drives it: the position at which each job is displayed, the identifier attached to it, or the number of jobs in the prompt. Starting with position and identifier, Table~\ref{tab:e4} decomposes the job-order effect. Moving jobs while each keeps its identifier (the position effect) reproduces 87--98\% of the full job-order effect for the four low-noise models and 64\% for GPT-OSS~20B. Permuting the identifiers while the order stays fixed also changes rankings, by 0.036--0.158, so the identifier is not neutral. The interaction is negative for four models: the two effects overlap rather than add up, and once the jobs move, changing their identifiers adds little. Replacing the ordinal identifiers by neutral codes, without moving any job, has about the same effect as permuting the identifiers. For the four low-noise models, any relabeling therefore changes the ranking, irrespective of whether the new labels carry ordinal information. For GPT-OSS~20B, neutral codes are practically invariant.
 
 \begin{table*}[t]
 \centering
@@ -424,7 +424,7 @@ Model & Job order & Position effect & Identifier effect & Interaction & Neutral 
 \end{tabular}
 \end{table*}
 
-\paragraph{Pool size (E5).} Figure~\ref{fig:pool} shows that job-order sensitivity grows with the pool for every model. From $K=10$ to $K=40$, it rises from 0.106 to 0.187 for GPT-5.6 Luna, from 0.116 to 0.221 for Claude Haiku 5.5, and from 0.15--0.16 to 0.33--0.35 for Gemma and Qwen. The other transformations follow the same pattern for the low-noise models, so the fixed top-20 setting of most of our experiments understates the sensitivity of longer lists. For GPT-OSS~20B, the non-order transformations stay inside or near the equivalence band, consistent with the noise ceiling of Section~\ref{sec:rq3}: its repeat agreement falls to 0.510 at $K=40$.
+Turning to the size of the candidate pool (E5), Figure~\ref{fig:pool} shows that job-order sensitivity grows with the pool for every model. From $K=10$ to $K=40$, it rises from 0.106 to 0.187 for GPT-5.6 Luna, from 0.116 to 0.221 for Claude Haiku 5.5, and from 0.15--0.16 to 0.33--0.35 for Gemma and Qwen. The other transformations follow the same pattern for the low-noise models, so the fixed top-20 setting of most of our experiments understates the sensitivity of longer lists. For GPT-OSS~20B, the non-order transformations stay inside or near the equivalence band, consistent with the noise ceiling of Section~\ref{sec:rq3}: its repeat agreement falls to 0.510 at $K=40$.
 
 \begin{figure*}[t]
 \centering
@@ -438,7 +438,7 @@ Model & Job order & Position effect & Identifier effect & Interaction & Neutral 
 \subsection{RQ5: Permutation self-consistency}
 \label{sec:rq5}
 
-Table~\ref{tab:e6} evaluates PSC against like-for-like baselines. Two independent PSC rankings agree more than two single prompts with different job orders, by 0.072--0.112 RBO, for every model. PSC also improves effectiveness over a single prompt in a random order, by 0.020--0.072 MRR. Both gains have 95\% confidence intervals that exclude zero. PSC does not, however, reach the effectiveness of a single prompt in SOURCE order, and it is significantly below the retriever for every model (by 0.043--0.105 MRR).
+Finally, RQ5 asks whether a mitigation strategy, permutation self-consistency, can reduce this instability, and at what cost in effectiveness. Table~\ref{tab:e6} evaluates PSC against like-for-like baselines. Two independent PSC rankings agree more than two single prompts with different job orders, by 0.072--0.112 RBO, for every model. PSC also improves effectiveness over a single prompt in a random order, by 0.020--0.072 MRR. Both gains have 95\% confidence intervals that exclude zero. PSC does not, however, reach the effectiveness of a single prompt in SOURCE order, and it is significantly below the retriever for every model (by 0.043--0.105 MRR).
 
 \begin{table*}[t]
 \centering
