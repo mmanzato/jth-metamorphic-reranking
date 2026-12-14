@@ -277,6 +277,12 @@ def table_monotonicity() -> None:
         same = (d.new_rank == d.original_rank).mean()
         better = (d.new_rank < d.original_rank).mean()
         note(f"counterfactual skill addition {name}: n={len(d)} improves {better:.3f} unchanged {same:.3f} worsens {worse:.3f}")
+        change = d.original_rank - d.new_rank  # positive = moved up
+        at_top = d.original_rank == 1
+        note(f"counterfactual detail {name}: already at rank 1 {at_top.mean():.3f}; "
+             f"unchanged while already at rank 1 {((change == 0) & at_top).mean():.3f}; "
+             f"median positions up {change[change > 0].median():.1f}; median positions down {(-change[change < 0]).median():.1f}; "
+             f"in top 3 before {(d.original_rank <= 3).mean():.3f} after {(d.new_rank <= 3).mean():.3f}")
         rows.append(f"{name} & {len(d)} & {100 * better:.1f}\\% & {100 * same:.1f}\\% & {100 * worse:.1f}\\% \\\\")
     write("monotonicity.tex", "\n".join(rows) + "\n")
 

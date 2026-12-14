@@ -57,10 +57,15 @@ D53 GPT-OSS 20B: mrr_psc - mrr_retriever = -0.1054 [-0.1418, -0.0693] (n=500)
 D53 GPT-OSS 20B: stab_psc - stab_single_diffperm = +0.0721 [+0.0644, +0.0800] (n=500)
 D53 GPT-OSS 20B: anchoring RBO to retriever: source 0.556, random 0.513, PSC 0.543
 counterfactual skill addition GPT-5.6 Luna: n=500 improves 0.626 unchanged 0.354 worsens 0.020
+counterfactual detail GPT-5.6 Luna: already at rank 1 0.204; unchanged while already at rank 1 0.202; median positions up 3.0; median positions down 1.0; in top 3 before 0.450 after 0.724
 counterfactual skill addition Claude Haiku 5.5: n=500 improves 0.696 unchanged 0.272 worsens 0.032
+counterfactual detail Claude Haiku 5.5: already at rank 1 0.156; unchanged while already at rank 1 0.144; median positions up 3.0; median positions down 1.0; in top 3 before 0.402 after 0.712
 counterfactual skill addition Gemma 3 12B: n=500 improves 0.524 unchanged 0.450 worsens 0.026
+counterfactual detail Gemma 3 12B: already at rank 1 0.300; unchanged while already at rank 1 0.296; median positions up 3.0; median positions down 2.0; in top 3 before 0.530 after 0.748
 counterfactual skill addition Qwen3-14B: n=500 improves 0.564 unchanged 0.380 worsens 0.056
+counterfactual detail Qwen3-14B: already at rank 1 0.208; unchanged while already at rank 1 0.188; median positions up 3.0; median positions down 1.0; in top 3 before 0.464 after 0.674
 counterfactual skill addition GPT-OSS 20B: n=500 improves 0.544 unchanged 0.180 worsens 0.276
+counterfactual detail GPT-OSS 20B: already at rank 1 0.172; unchanged while already at rank 1 0.120; median positions up 7.0; median positions down 6.0; in top 3 before 0.346 after 0.504
 empty candidate profiles in the JTH sample: 26/500
 empty-profile check GPT-5.6 Luna Job order: all 0.153 (n=500) non-empty 0.139 (n=474)
 empty-profile check GPT-5.6 Luna Job field order: all 0.041 (n=499) non-empty 0.040 (n=473)
