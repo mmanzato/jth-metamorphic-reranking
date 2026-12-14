@@ -158,7 +158,7 @@ We use seven transformations, listed in Table~\ref{tab:mrs}, each of which chang
 \caption{Presentation transformations. ``Applicable'' gives the number of the 500 JTH queries for which the transformation changes the prompt.}
 \label{tab:mrs}
 \small
-\begin{tabular}{@{}p{3.3cm}p{7.6cm}p{4.3cm}c@{}}
+\begin{tabular}{@{}p{3.3cm}p{7.2cm}p{4.3cm}c@{}}
 \toprule
 Transformation & What changes & What is preserved & Applicable \\
 \midrule
@@ -306,7 +306,7 @@ Finally, concerning the relation between effectiveness and stability, the rankin
 \caption{Effectiveness of SOURCE rankings on JTH ($n=500$). $\downarrow$: significantly worse than the retriever (paired permutation test, Benjamini--Hochberg over five metrics per model, $\alpha=0.05$).}
 \label{tab:eff}
 \small
-\setlength{\tabcolsep}{3pt}
+\setlength{\tabcolsep}{2.8pt}
 \begin{tabular}{@{}lccccc@{}}
 \toprule
  & HR@1 & HR@5 & HR@10 & MRR & NDCG@10 \\
@@ -339,7 +339,7 @@ Model & RBO & Ident. & RBO & $K{=}10$ & $K{=}20$ & $K{=}40$ \\
 \end{tabular}
 \end{table}
 
-With this baseline in place, we turn to the sensitivity to the transformations themselves. Table~\ref{tab:e1} and Figure~\ref{fig:e1} report $\Delta_r$ for every model and transformation. Under the primary margin, 30 of the 35 model--transformation pairs on JTH are sensitive, and 28 of the 30 on Djinni. Every transformation is sensitive for GPT-5.6 Luna, Claude Haiku 5.5, Gemma~3~12B and Qwen3-14B on both datasets. Practical invariance is established only for GPT-OSS~20B: for candidate field order, serialization and paraphrase on JTH, and for paraphrase on Djinni; its remaining pairs are sensitive or inconclusive. This picture does not depend on the choice of margin. With the strict margin, no pair is practically invariant on either dataset; with the lenient margin, the invariant pairs grow to five on JTH and two on Djinni, and nine pairs become negligible but detectable (a significant change that is smaller than the margin). Under all three margins, most model--transformation pairs remain sensitive.
+With this baseline in place, we turn to the sensitivity to the transformations themselves. Table~\ref{tab:e1} and Figure~\ref{fig:e1} report $\Delta_r$ for every model and transformation. Under the primary margin, 30 of the 35 model--transformation pairs on JTH are sensitive, and 28 of the 30 on Djinni. Every transformation is sensitive for GPT-5.6 Luna, Claude Haiku 5.5, Gemma~3~12B and Qwen3-14B on both datasets. Practical invariance is established only for GPT-OSS~20B: for candidate field order, serialization and paraphrase on JTH, and for paraphrase on Djinni; its remaining pairs are sensitive or inconclusive. The predominance of sensitive pairs does not depend on the choice of margin, although the few invariance verdicts do. With the strict margin, no pair is practically invariant on either dataset; with the lenient margin, the invariant pairs grow to five on JTH and two on Djinni, and nine pairs become negligible but detectable (a significant change that is smaller than the margin). Under all three margins, most model--transformation pairs remain sensitive.
 
 \begin{table*}[t]
 \centering
@@ -370,7 +370,7 @@ Regarding the size of the effects, they are large relative to the margin. Job or
 
 We also checked whether the candidates with no professional information influence these results. Removing the 26 JTH candidates with empty profiles changes $\Delta$ by at most 0.014 (job order for GPT-5.6 Luna, from 0.153 to 0.139). The only effect near the margin is paraphrase for GPT-5.6 Luna, which falls from 0.027 to 0.020. Without information about the candidate, the models are, as expected, much more order-sensitive, but these queries do not drive the averages.
 
-\rqanswer{RQ2}{Presentation changes the ranking beyond repeat variability for almost every model and transformation: 30 of 35 pairs on JTH and 28 of 30 on Djinni are sensitive, and practical invariance holds only for GPT-OSS~20B on a few transformations. Job order is the largest source of sensitivity, and the conclusions replicate across the two datasets and the three margins.}
+\rqanswer{RQ2}{Presentation changes the ranking beyond repeat variability for almost every model and transformation: 30 of 35 pairs on JTH and 28 of 30 on Djinni are sensitive, and practical invariance holds only for GPT-OSS~20B on a few transformations. Job order is the largest source of sensitivity, and most pairs remain sensitive on both datasets and under all three margins.}
 
 \subsection{RQ3: Decoding}
 \label{sec:rq3}
@@ -533,7 +533,7 @@ The authors acknowledge the financial support from FAPESP, CAPES, CNPq, and INCT
 \end{funding}
 
 \begin{materials}
-JTH v1.1 is available under the CC BY-NC 4.0 license \citep{jth2026dataset} and the Djinni recruitment dataset under the MIT license \citep{drushchak2024djinni}. The code, configuration files, the versioned decision log and the scripts that generate every table and figure are available at \url{https://github.com/mmanzato/jth-metamorphic-reranking} (MIT license). All prompts, raw model responses and parsed rankings generated in this study are archived at [Zenodo DOI to be added] (CC BY-NC 4.0, inherited from JTH). No personal or demographic attribute was used; both datasets are public and anonymized, and the study involved no human participants.
+JTH v1.1 is available under the CC BY-NC 4.0 license \citep{jth2026dataset} and the Djinni recruitment dataset under the MIT license \citep{drushchak2024djinni}. The code, configuration files, the versioned decision log and the scripts that generate every table and figure are available at \url{https://github.com/mmanzato/jth-metamorphic-reranking} (MIT license). All prompts, raw model responses and parsed rankings generated in this study are archived at \url{https://doi.org/10.5281/zenodo.25211687} (CC BY-NC 4.0, inherited from JTH). No personal or demographic attribute was used; both datasets are public and anonymized, and the study involved no human participants.
 \end{materials}
 
 \bibliographystyle{apalike-sol}
