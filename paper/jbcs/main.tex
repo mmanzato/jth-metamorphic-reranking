@@ -20,6 +20,7 @@
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
 
+\usepackage[breakable]{tcolorbox}
 \definecolor{orcidlogo}{rgb}{0.37,0.48,0.13}
 \setcitestyle{square}
 \hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=black}
@@ -27,6 +28,7 @@
 \makeatletter
 \newcommand{\tabinput}[1]{\@@input #1 }% expandable input for table bodies
 \makeatother
+\newcommand{\rqanswer}[2]{\begin{tcolorbox}[breakable,colback=black!8,colframe=black!8,boxrule=0pt,arc=0pt,left=5pt,right=5pt,top=4pt,bottom=4pt,before skip=8pt,after skip=8pt]\textbf{Answer to #1.} #2\end{tcolorbox}}
 \newcommand{\MR}[1]{\emph{#1}}
 \newcommand{\Delt}{\Delta}
 
@@ -294,11 +296,11 @@ Model & JTH (E1, E4, E6) & Djinni (E1) & Pool size, E5 ($K=10$, 40) \\
 
 Table~\ref{tab:eff} compares the SOURCE rankings with the retriever. No model improves significantly on the retriever on any metric. GPT-5.6 Luna and Gemma~3~12B are statistically indistinguishable from it; Claude Haiku 5.5 and Qwen3-14B are significantly worse on four of five metrics, and GPT-OSS~20B on all five. The retriever is a strong reference here because every query is conditioned on the target being in its top 20.
 
-\paragraph{Where the differences occur.} The losses are concentrated at the top of the ranking. At HR@10, only GPT-OSS~20B is significantly worse than the retriever, and GPT-5.6 Luna and Claude Haiku 5.5 are even slightly above it (0.844 and 0.842 against 0.822, not significant). At HR@1, in contrast, Claude Haiku 5.5 and Qwen3-14B place the target first in about 30\% of the queries, against 36.6\% for the retriever. These two models therefore keep the target among the first ten jobs about as often as the retriever does, but move it away from the first positions more often, which is what MRR and NDCG@10 penalize. GPT-OSS~20B loses at every cutoff, in line with its much noisier outputs (Section~\ref{sec:rq2}): a ranking that changes substantially from one run to the next cannot consistently keep the target near the top.
+The losses are concentrated at the top of the ranking. At HR@10, only GPT-OSS~20B is significantly worse than the retriever, and GPT-5.6 Luna and Claude Haiku 5.5 are even slightly above it (0.844 and 0.842 against 0.822, not significant). At HR@1, in contrast, Claude Haiku 5.5 and Qwen3-14B place the target first in about 30\% of the queries, against 36.6\% for the retriever. These two models therefore keep the target among the first ten jobs about as often as the retriever does, but move it away from the first positions more often, which is what MRR and NDCG@10 penalize. GPT-OSS~20B loses at every cutoff, in line with its much noisier outputs (Section~\ref{sec:rq2}): a ranking that changes substantially from one run to the next cannot consistently keep the target near the top.
 
-\paragraph{Dependence on the retriever order.} The SOURCE prompt lists the jobs in retriever order, and the LLM rankings stay close to that order. The RBO between the SOURCE ranking and the retriever ranking is 0.61--0.68 for the four low-noise models and 0.56 for GPT-OSS~20B, well above the 0.439 expected between unrelated rankings (Section~\ref{sec:estimator}); when the same jobs are presented in a random order, this agreement falls to 0.56--0.60 (0.51 for GPT-OSS~20B). Effectiveness falls with it: a single prompt in random order reaches an MRR of only 0.34--0.44 (Table~\ref{tab:e6}), against 0.44--0.53 in SOURCE order. Part of the effectiveness measured on SOURCE prompts is therefore inherited from the retriever through the order of presentation, which anticipates the position effect quantified in Section~\ref{sec:rq4}.
+The SOURCE prompt lists the jobs in retriever order, and the LLM rankings stay close to that order. The RBO between the SOURCE ranking and the retriever ranking is 0.61--0.68 for the four low-noise models and 0.56 for GPT-OSS~20B, well above the 0.439 expected between unrelated rankings (Section~\ref{sec:estimator}); when the same jobs are presented in a random order, this agreement falls to 0.56--0.60 (0.51 for GPT-OSS~20B). Effectiveness falls with it: a single prompt in random order reaches an MRR of only 0.34--0.44 (Table~\ref{tab:e6}), against 0.44--0.53 in SOURCE order. Part of the effectiveness measured on SOURCE prompts is therefore inherited from the retriever through the order of presentation, which anticipates the position effect quantified in Section~\ref{sec:rq4}.
 
-\paragraph{Effectiveness and stability are different properties.} The ranking of the models by effectiveness does not match their ranking by stability. Qwen3-14B has the highest repeat agreement on JTH (Table~\ref{tab:repeat}) but is among the least effective models, whereas GPT-5.6 Luna is the most effective model with a repeat agreement similar to that of Claude Haiku 5.5 and Gemma~3~12B. Effectiveness alone thus says little about how a re-ranker reacts to changes in presentation, which is the subject of the next section.
+The ranking of the models by effectiveness does not match their ranking by stability. Qwen3-14B has the highest repeat agreement on JTH (Table~\ref{tab:repeat}) but is among the least effective models, whereas GPT-5.6 Luna is the most effective model with a repeat agreement similar to that of Claude Haiku 5.5 and Gemma~3~12B. Effectiveness alone thus says little about how a re-ranker reacts to changes in presentation, which is the subject of the next section.
 
 \begin{table}[t]
 \caption{Effectiveness of SOURCE rankings on JTH ($n=500$). $\downarrow$: significantly worse than the retriever (paired permutation test, Benjamini--Hochberg over five metrics per model, $\alpha=0.05$).}
@@ -313,6 +315,8 @@ Table~\ref{tab:eff} compares the SOURCE rankings with the retriever. No model im
 \bottomrule
 \end{tabular}
 \end{table}
+
+\rqanswer{RQ1}{No LLM improves on the first-stage retriever. GPT-5.6 Luna and Gemma~3~12B match it, Claude Haiku 5.5 and Qwen3-14B are worse on four of five metrics, and GPT-OSS~20B on all five. The losses are concentrated at the first positions, and part of the effectiveness of the LLMs is inherited from the retriever order in which the jobs are presented.}
 
 \subsection{RQ2: Sensitivity to presentation}
 \label{sec:rq2}
@@ -366,6 +370,8 @@ The effects are large relative to the margin. Job order has the largest $\Delta$
 
 Removing the 26 JTH candidates with empty profiles changes $\Delta$ by at most 0.014 (job order for GPT-5.6 Luna, from 0.153 to 0.139). The only effect near the margin is paraphrase for GPT-5.6 Luna, which falls from 0.027 to 0.020. Without information about the candidate, the models are, as expected, much more order-sensitive, but these queries do not drive the averages.
 
+\rqanswer{RQ2}{Presentation changes the ranking beyond repeat variability for almost every model and transformation: 30 of 35 pairs on JTH and 28 of 30 on Djinni are sensitive, and practical invariance holds only for GPT-OSS~20B on a few transformations. Job order is the largest source of sensitivity, and the conclusions replicate across the two datasets and the three margins.}
+
 \subsection{RQ3: Decoding}
 \label{sec:rq3}
 
@@ -396,6 +402,8 @@ The change is dramatic for GPT-OSS~20B. At its native temperature, it is the lea
 \label{fig:temp}
 \end{figure*}
 
+\rqanswer{RQ3}{Decoding noise can hide sensitivity. Under greedy decoding, every transformation is sensitive for every local model, with larger effects than at the native temperature; the apparent robustness of GPT-OSS~20B at its native temperature is a ceiling effect of its sampling noise.}
+
 \subsection{RQ4: What drives job-order sensitivity}
 \label{sec:rq4}
 
@@ -425,6 +433,8 @@ Model & Job order & Position effect & Identifier effect & Interaction & Neutral 
 \label{fig:pool}
 \end{figure*}
 
+\rqanswer{RQ4}{Job-order sensitivity is driven mainly by display position, which accounts for 87--98\% of the effect in the four low-noise models; identifiers have a smaller but non-negligible effect. Sensitivity grows with the number of jobs in the prompt, so the top-20 setting understates the sensitivity of longer lists.}
+
 \subsection{RQ5: Permutation self-consistency}
 \label{sec:rq5}
 
@@ -447,6 +457,8 @@ Model & Retriever & Single, SOURCE & Single, random & PSC & Gain & Single & PSC 
 \end{table*}
 
 The gap between the two single-prompt baselines is the key to reading these results. Rankings produced from the SOURCE order resemble the retriever's ranking more than rankings produced from a random order: for GPT-5.6 Luna, the RBO with the retriever order is 0.677 from SOURCE and 0.595 from a random order, and the same pattern holds for every model. Because the LLM partly preserves whatever order it is given, a single SOURCE prompt inherits part of the retriever's ranking quality, and its effectiveness is not a property of the LLM alone. Measured against the condition it is designed for, an arbitrary presentation, PSC helps on both axes; measured against the retriever, no configuration in our study helps. PSC multiplies the inference cost by $k$.
+
+\rqanswer{RQ5}{Permutation self-consistency makes rankings more stable and more accurate than a single prompt in random order, at $k$ times the inference cost. It does not reach the effectiveness of the retriever or of a single prompt in retriever order, whose advantage comes from the order itself.}
 
 \subsection{Counterfactual skill addition}
 \label{sec:mono}
